@@ -10,6 +10,16 @@ const modalBody = document.getElementById("modalBody");
 const modalTitle = document.getElementById("modalTitle");
 const toastEl = document.getElementById("toast");
 const countdownEl = document.getElementById("countdown");
+if (typeof modal.showModal !== "function") {
+  modal.classList.add("no-dialog");
+  modal.showModal = () => modal.setAttribute("open", "");
+  modal.close = () => {
+    if (!modal.hasAttribute("open")) return;
+    modal.removeAttribute("open");
+    modal.dispatchEvent(new Event("close"));
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.close(); });
+}
 
 let manifest = {};
 let today = null; // { y, m, d }

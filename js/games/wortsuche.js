@@ -55,7 +55,7 @@ export default function mount(root, ctx) {
       const a = first, b = i;
       first = null;
       cells.forEach((c) => c.classList.remove("selected"));
-      const hit = placed.find((p) => !found.has(p.w) && ((p.cells[0] === a && p.cells.at(-1) === b) || (p.cells[0] === b && p.cells.at(-1) === a)));
+      const hit = placed.find((p) => !found.has(p.w) && ((p.cells[0] === a && p.cells[p.cells.length - 1] === b) || (p.cells[0] === b && p.cells[p.cells.length - 1] === a)));
       if (!hit) {
         ctx.toast("Das ist kein gesuchtes Wort.", 1200);
         return;

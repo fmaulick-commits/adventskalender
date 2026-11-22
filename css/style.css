@@ -23,6 +23,7 @@
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
+button, .cell, .hole, .peg, .door { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
 body {
   font-family: var(--font-ui);
@@ -100,7 +101,10 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
   border-radius: 18px; background: var(--paper); color: var(--ink);
   box-shadow: 0 30px 80px rgba(0,0,0,0.6); overflow: hidden;
 }
-.modal::backdrop { background: rgba(5, 15, 12, 0.75); backdrop-filter: blur(3px); }
+.modal::backdrop { background: rgba(5, 15, 12, 0.75); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+/* Ersatz für Browser ohne <dialog> (Safari vor 15.4) */
+.modal.no-dialog:not([open]) { display: none; }
+.modal.no-dialog[open] { display: block; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 100; box-shadow: 0 0 0 100vmax rgba(5, 15, 12, 0.75), 0 30px 80px rgba(0,0,0,0.6); }
 .modal-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 18px; background: var(--red); color: var(--paper);
@@ -139,7 +143,7 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
 /* generische Spielfelder */
 .board {
   display: grid; gap: 6px; width: 100%; max-width: 420px; margin: 0 auto;
-  touch-action: none; user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .cell {
   aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px;
@@ -185,7 +189,7 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
 .simon .pad.lit { opacity: 1; transform: scale(1.04); box-shadow: 0 0 24px currentColor; }
 
 /* Labyrinth */
-.maze { display: grid; gap: 0; max-width: 400px; margin: 0 auto; border: 3px solid var(--green); border-radius: 6px; overflow: hidden; }
+.maze { touch-action: none; display: grid; gap: 0; max-width: 400px; margin: 0 auto; border: 3px solid var(--green); border-radius: 6px; overflow: hidden; }
 .maze .m { aspect-ratio: 1; display: grid; place-items: center; font-size: clamp(0.8rem, 3vw, 1.2rem); }
 .maze .wall { background: var(--green); }
 .maze .path { background: #fff; }
@@ -205,6 +209,7 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
 /* Snake / 2048 */
 .canvas-wrap { display: grid; place-items: center; }
 canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radius: 10px; background: var(--night); touch-action: none; }
+.t2048 { touch-action: none; }
 .t2048 .cell { background: var(--surface-2); font-size: clamp(1rem, 5vw, 1.5rem); transition: none; cursor: default; }
 .t2048 .cell[data-v="2"] { background: #fce9f3; }
 .t2048 .cell[data-v="4"] { background: #f8d3e6; }
@@ -219,7 +224,7 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
 .sort-list li { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 10px; padding: 8px 10px; }
 .sort-list li.good { background: #cfe8d6; }
 .sort-list li span { flex: 1; }
-.sort-list .btn { padding: 6px 10px; }
+.sort-list .btn { padding: 0; min-width: 42px; min-height: 42px; }
 
 /* Unterschiede */
 .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

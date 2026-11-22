@@ -9,7 +9,7 @@ function generate(cells) {
   visited[0][0] = true;
   g[1][1] = 0;
   while (stack.length) {
-    const [cx, cy] = stack.at(-1);
+    const [cx, cy] = stack[stack.length - 1];
     const next = shuffle(Object.values(DIRS))
       .map(([dx, dy]) => [cx + dx, cy + dy, dx, dy])
       .find(([nx, ny]) => nx >= 0 && ny >= 0 && nx < cells && ny < cells && !visited[ny][nx]);

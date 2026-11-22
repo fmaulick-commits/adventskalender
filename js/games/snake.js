@@ -22,9 +22,13 @@ export default function mount(root, ctx) {
     g.fillText("🕯️", food[0] * PX + PX / 2, food[1] * PX + PX / 2 + 1);
     snake.forEach(([x, y], i) => {
       g.fillStyle = i === 0 ? "#f6dfb3" : i % 2 ? "#9b6fc7" : "#e06aa3";
-      g.beginPath();
-      g.roundRect(x * PX + 2, y * PX + 2, PX - 4, PX - 4, 6);
-      g.fill();
+      if (typeof g.roundRect === "function") {
+        g.beginPath();
+        g.roundRect(x * PX + 2, y * PX + 2, PX - 4, PX - 4, 6);
+        g.fill();
+      } else {
+        g.fillRect(x * PX + 2, y * PX + 2, PX - 4, PX - 4); // Safari vor 16
+      }
     });
   };
   const step = () => {
