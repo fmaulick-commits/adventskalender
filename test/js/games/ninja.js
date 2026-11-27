@@ -1,9 +1,10 @@
 import { h, statusLine } from "../ui.js";
 
-// Obst-Ninja: Früchte fliegen hoch, ein Wisch (oder Tipp) zerteilt sie. Die Bombe
-// lässt man besser in Ruhe: Wer sie trifft, fängt von vorn an.
+// Plätzchen-Ninja (nach Art von Fruit Ninja): Naschereien fliegen hoch, ein Wisch
+// (oder Tipp) zerteilt sie. Die Bombe lässt man besser in Ruhe: Wer sie trifft,
+// fängt von vorn an.
 const W = 320, H = 440, GRAVITY = 0.19, R = 27;
-const FRUITS = ["🍎", "🍊", "🍐", "🍓", "🍋", "🍉", "🥝", "🍑"];
+const FRUITS = ["🍪", "🍬", "🍭", "🍫", "🥨", "🧁", "🌰", "🍊"]; // Plätzchen, Süßes, Nüsse, Mandarine
 
 export default function mount(root, ctx) {
   const target = ctx.params.target || 20;
@@ -37,7 +38,7 @@ export default function mount(root, ctx) {
     score++;
     for (let i = 0; i < 7; i++) bits.push({ x: item.x, y: item.y, vx: rand(-3, 3), vy: rand(-4, 1), life: 1, emoji: item.emoji });
     say();
-    if (score >= target) { won = true; ctx.win("Alles kleingeschnippelt!"); }
+    if (score >= target) { won = true; ctx.win("Alles vernascht!"); }
   }
   // Abstand eines Punktes zur Strecke a-b: so trifft auch ein schneller Wisch quer durch die Frucht.
   function near(item, a, b) {
@@ -105,6 +106,6 @@ export default function mount(root, ctx) {
   root.__ninja = { W, H, get items() { return items; }, get score() { return score; } };
 
   say();
-  root.append(h("div", { class: "canvas-wrap" }, canvas), status, h("p", { class: "hint" }, "Wisch mit dem Finger durch die Früchte oder tipp sie an. Finger weg von der 💣."));
+  root.append(h("div", { class: "canvas-wrap" }, canvas), status, h("p", { class: "hint" }, "Wisch mit dem Finger durch die Naschereien oder tipp sie an. Finger weg von der 💣."));
   raf = requestAnimationFrame(frame);
 }

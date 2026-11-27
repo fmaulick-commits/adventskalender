@@ -178,6 +178,33 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.25rem, min(5
 .game[data-game="labyrinth"] .maze { max-width: min(100%, 42vh) !important; }
 .game[data-game="huepfer"] .canvas-wrap, .game[data-game="ninja"] .canvas-wrap { display: grid; place-items: center; }
 .hold-row { display: flex; gap: 14px; justify-content: center; }
+.hold-btn.wide { max-width: 320px; font-size: 1.05rem; }
+.game[data-game="flappy"] .canvas-wrap, .game[data-game="wings"] .canvas-wrap, .game[data-game="stapeln"] .canvas-wrap { display: grid; place-items: center; }
+
+/* Wortrate */
+.wd-grid { display: grid; gap: 5px; justify-content: center; margin: 0 auto 8px; }
+/* Kacheln und Tasten richten sich auch nach der Bildschirmhöhe: Auf kleinen Handys müssen
+   sechs Reihen und die Tastatur zusammen ins Bild passen, sonst tippt man blind. */
+.wd-row { display: grid; grid-template-columns: repeat(5, clamp(24px, min(11vw, 4.8vh), 46px)); gap: 5px; }
+.wd-tile { aspect-ratio: 1; display: grid; place-items: center; border: 2px solid #e3c9d8; border-radius: 6px; background: #fff; font-weight: 700; font-size: clamp(0.9rem, 2.9vh, 1.25rem); text-transform: uppercase; }
+.wd-tile.filled { border-color: #b995ab; }
+.wd-tile.ok, .wd-key.ok, .wd-dot.ok { background: #4f9d69; border-color: #4f9d69; color: #fff; }
+.wd-tile.near, .wd-key.near, .wd-dot.near { background: #d9a400; border-color: #d9a400; color: #fff; }
+.wd-tile.no, .wd-key.no, .wd-dot.no { background: #8d7f8a; border-color: #8d7f8a; color: #fff; }
+.wd-keys { display: grid; gap: 5px; margin-top: 8px; }
+.wd-keyrow { display: flex; gap: 4px; justify-content: center; }
+.wd-key { flex: 1 1 0; min-width: 0; max-width: 40px; height: clamp(36px, 6.6vh, 46px); padding: 0; border: 0; border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.wd-key.wide { flex: 1.6 1 0; max-width: 60px; font-size: 1.1rem; }
+.wd-legend { text-align: center; }
+@media (max-height: 640px) { .wd-legend { display: none; } .game[data-game="wortrate"] .status { margin-top: 4px; font-size: 0.9rem; } }
+.wd-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; }
+
+/* Vier gewinnt */
+.c4 { gap: 4px; background: var(--green); padding: 6px; border-radius: 12px; }
+.c4-cell { border-radius: 50%; background: var(--paper); }
+.c4-cell.me { background: radial-gradient(circle at 35% 30%, #fff3c9, #e3b451 60%, #b9892c); }
+.c4-cell.cpu { background: radial-gradient(circle at 35% 30%, #d9c2f2, #7a4fa3 60%, #55327a); }
+.c4-cell:disabled { opacity: 1; cursor: default; }
 .hold-btn { flex: 1; max-width: 160px; padding: 14px 0; font-size: 1.3rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-hint { background: #fff; border-left: 4px solid var(--red-2); padding: 8px 10px; border-radius: 8px; margin: 0 0 10px; }
 .dpad-btn { padding: 0; font-size: 1.1rem; }
