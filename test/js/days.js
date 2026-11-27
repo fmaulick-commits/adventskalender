@@ -18,7 +18,7 @@ export const DAYS = [
   { day: 5, game: "galgenmaennchen", title: "Schneemann rettet Wort", intro: "Errate das Wort, bevor der Schneemann geschmolzen ist. Acht Fehler sind erlaubt.",
     params: { words: ["PLAETZCHEN", "ZIMTSTERN", "LICHTERKETTE", "NUSSKNACKER", "BESCHERUNG", "SCHLITTEN", "WEIHNACHTSMARKT", "ADVENTSKRANZ", "KRIPPENSPIEL", "CHRISTSTOLLEN"] },
     code: "schneemann-d4v6-wort" },
-  { day: 6, game: "simon", title: "Lichterfolge", intro: "Merk dir, in welcher Reihenfolge die Lichter leuchten, und tipp sie nach. Sieben Runden.", params: { rounds: 7 }, code: "lichter-n5c2-folge" },
+  { day: 6, game: "huepfer", title: "Wichtelsprung", intro: "Der Wichtel hüpft von selbst. Lenk ihn nach links und rechts von Wolke zu Wolke, bis hinauf zum Stern. Finger aufs Spielfeld halten, die Knöpfe oder die Pfeiltasten. Wer unten herausfällt, fängt neu an.", params: { target: 2000 }, code: "lichter-n5c2-folge" },
   { day: 7, game: "labyrinth", title: "Labyrinth", intro: "Führe den Wichtel zum Geschenk. Pfeiltasten, Wischen oder die Knöpfe.", code: "labyrinth-r9t3-weg" },
   { day: 8, game: "quiz", title: "Weihnachtsquiz", intro: "Fünf Fragen, alle müssen stimmen. Bei einem Fehler geht es von vorn los.",
     params: { questions: [
@@ -32,8 +32,7 @@ export const DAYS = [
   { day: 10, game: "schneeflocken", title: "Schneeflocken fangen", intro: "Fang 20 Schneeflocken in 40 Sekunden. Einfach antippen.", params: { target: 20, seconds: 40 }, code: "flocken-b7x5-fangen" },
   { day: 11, game: "tauschpuzzle", title: "Tauschpuzzle", intro: "Das Bild ist durcheinander. Tipp zwei Teile an, um sie zu tauschen.", code: "tausch-e3g7-bild" },
   { day: 12, game: "tictactoe", title: "Drei gewinnt", intro: "Schlag den Computer. Du bist der Stern und fängst an. Unentschieden zählt nicht.", code: "stern-p8l1-gewinnt" },
-  { day: 13, game: "geheimschrift", title: "Geheimschrift", intro: "Ein Weihnachtswort in Geheimschrift. Jeder Buchstabe wurde drei Stellen weitergeschoben: aus A wurde D, aus B wurde E. Welches Wort steckt dahinter?",
-    params: { cipher: "OHENXFKHQ", shift: 3 } },
+  { day: 13, game: "ninja", title: "Obst-Ninja", intro: "Früchte fliegen durchs Bild. Zerteile 20 davon mit einem Wisch oder einem Tipp. Triffst du die Bombe, geht es von vorn los.", params: { target: 20 }, code: "obst-v6k2-schnitt" },
   { day: 14, game: "snake", title: "Schlangen-Lichterkette", intro: "Sammle acht Kerzen, ohne in deinen eigenen Schwanz zu beißen. Der Rand ist offen: Wer links hinausläuft, kommt rechts wieder herein.", params: { target: 8 }, code: "schlange-u4y9-acht" },
   { day: 15, game: "sortieren", title: "Festtage sortieren", intro: "Bring die Tage in die Reihenfolge, in der sie im Winter kommen, der früheste nach oben. Nach jedem Prüfen siehst du, was schon richtig steht.",
     params: { items: [
