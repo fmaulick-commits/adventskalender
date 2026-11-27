@@ -6,7 +6,7 @@ Uhr des Servers, nicht des Geräts).
 
 **Zur Seite:** https://fmaulick-commits.github.io/adventskalender/
 
-**Testseite** ohne Tagessperre, mit Platzhalterbildern: https://fmaulick-commits.github.io/adventskalender/test/
+**Testseite** ohne Tagessperre, mit denselben Bildern (nicht an die beschenkte Person weitergeben): https://fmaulick-commits.github.io/adventskalender/test/
 
 Dieses Repository enthält nur die veröffentlichte, statische Seite (HTML, CSS,
 JavaScript-Module, keine Abhängigkeiten, kein Build). Die Bilder liegen

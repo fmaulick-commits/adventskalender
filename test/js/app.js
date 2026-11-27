@@ -89,7 +89,7 @@ function renderCountdown() {
   }
   const n = nextUnlockDay();
   if (!n || preview) {
-    countdownEl.textContent = CONFIG.testMode ? "Testseite: alle Türchen frei, Platzhalterbilder" : preview ? "Vorschau: alle Türchen frei" : "Alle Türchen sind frei";
+    countdownEl.textContent = CONFIG.testMode ? "Testseite: alle Türchen frei" : preview ? "Vorschau: alle Türchen frei" : "Alle Türchen sind frei";
     return;
   }
   const ms = Math.max(0, unlockInstant(n) - now());
@@ -121,7 +121,7 @@ async function unlockImage(day, part, code) {
   if (imageUrls.has(key)) return imageUrls.get(key);
   const entry = partOf(day, part);
   if (!entry) throw new Error(`Kein Bild ${part} für Tag ${day} in images/manifest.json`);
-  const res = await fetch(`images/${entry.file}`, { cache: "force-cache" });
+  const res = await fetch(`${CONFIG.imagesBase || "images/"}${entry.file}`, { cache: "force-cache" });
   if (!res.ok) throw new Error(`Bild ${entry.file} fehlt`);
   let plain;
   try {
@@ -381,7 +381,7 @@ async function main() {
   }
   startSnow();
   try {
-    manifest = await (await fetch("images/manifest.json", { cache: "no-store" })).json();
+    manifest = await (await fetch(`${CONFIG.imagesBase || "images/"}manifest.json`, { cache: "no-store" })).json();
   } catch {
     toast("images/manifest.json fehlt. Erst tools/encrypt.mjs ausführen.", 6000);
   }
