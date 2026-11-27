@@ -6,11 +6,13 @@ import { h, statusLine } from "../ui.js";
 // weiter; in der Luft legt Halten die Flügel an, und er stürzt nach unten.
 // Die Physik steht als reine Funktion hier, damit sie sich ohne Browser prüfen lässt.
 
+// Die Hügel sind so groß, dass der Pinguin bei gutem Tempo etwa einen pro anderthalb Sekunden nimmt
+// und ein Flug ungefähr von einer Kuppe zum nächsten Abhang reicht. Die zweite, lange Welle macht sie ungleich hoch.
 export const TERRAIN = {
-  h: (x) => 205 + 40 * Math.sin(x / 60) + 12 * Math.sin(x / 150 + 1),
-  d: (x) => (40 / 60) * Math.cos(x / 60) + (12 / 150) * Math.cos(x / 150 + 1), // Steigung, positiv = bergab
+  h: (x) => 300 + 62 * Math.sin(x / 96) + 20 * Math.sin(x / 230 + 1),
+  d: (x) => (62 / 96) * Math.cos(x / 96) + (20 / 230) * Math.cos(x / 230 + 1), // Steigung, positiv = bergab
 };
-const G = 0.16, HEAVY = 3.2, GLIDE = 0.5, DRAG = 0.004, MIN_SPEED = 1.5, MAX_SPEED = 13;
+const G = 0.16, HEAVY = 3.2, GLIDE = 0.5, DRAG = 0.004, MIN_SPEED = 2.2, MAX_SPEED = 14, SOFT_LANDING = 0.5;
 
 export function stepWings(s, hold, dt) {
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
@@ -35,9 +37,10 @@ export function stepWings(s, hold, dt) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     const gy = TERRAIN.h(s.x);
-    if (s.y >= gy) { // Landung: nur der Anteil der Geschwindigkeit längs des Hangs bleibt
+    if (s.y >= gy) { // Landung: der Anteil längs des Hangs bleibt ganz, vom Rest die Hälfte. Ein Abhang ist trotzdem der beste Landeplatz.
       const [cx, sy] = along(s.x);
-      const speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, s.vx * cx + s.vy * sy));
+      const tangent = s.vx * cx + s.vy * sy;
+      const speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, tangent + SOFT_LANDING * Math.max(0, Math.hypot(s.vx, s.vy) - Math.max(0, tangent))));
       Object.assign(s, { ground: true, y: gy, vx: speed * cx, vy: speed * sy });
     }
   }
@@ -45,7 +48,7 @@ export function stepWings(s, hold, dt) {
 }
 export const newWings = () => ({ x: 40, y: TERRAIN.h(40), vx: 2, vy: 0, ground: true });
 
-const W = 340, H = 290;
+const W = 340, H = 290, PX = 80, FLOOR = 470; // PX: wo der Pinguin im Bild steht; FLOOR: Welthöhe am unteren Bildrand
 
 export default function mount(root, ctx) {
   const target = ctx.params.target || 4000; // Strecke in Pixeln
@@ -55,7 +58,7 @@ export default function mount(root, ctx) {
   const g = canvas.getContext("2d");
   const status = statusLine();
   let s, hold = false, left, raf = 0, last = 0, alive = true, won = false, over = false, started = false;
-  let now = 0, tilt = 0, zoom = 1, flapPhase = 0, snow = []; // nur fürs Zeichnen
+  let now = 0, tilt = 0, zoom = 0.5, flapPhase = 0, snow = []; // nur fürs Zeichnen
 
   const meters = (px) => Math.round(px / 10);
   const say = () => status.set(`Strecke: ${meters(Math.min(s.x - 40, target))} / ${meters(target)} m · Zeit: ${Math.max(0, Math.ceil(left))} s`);
@@ -84,7 +87,7 @@ export default function mount(root, ctx) {
   }
   // Schneestaub: beim Rutschen ein paar Flocken, bei der Landung eine Wolke.
   function puff(count, power) {
-    for (let i = 0; i < count; i++) snow.push({ x: s.x - 6, y: s.y - 2, vx: s.vx * 0.35 - Math.random() * power, vy: -Math.random() * power, life: 1 });
+    for (let i = 0; i < count; i++) snow.push({ x: s.x - 12, y: s.y - 3, vx: s.vx * 0.35 - Math.random() * power * 2, vy: -Math.random() * power * 2, life: 1 });
     if (snow.length > 60) snow.splice(0, snow.length - 60);
   }
   function animate(dt) {
@@ -92,13 +95,19 @@ export default function mount(root, ctx) {
     flapPhase += dt * (flying ? 0.42 : 0.07); // in der Luft schlägt er kräftig, sonst wippen die Flügel nur
     const want = s.ground ? Math.atan(TERRAIN.d(s.x)) : Math.atan2(s.vy, s.vx) * 0.85 + (hold ? 0.35 : -0.12);
     tilt += (want - tilt) * Math.min(1, 0.22 * dt);
-    // Fliegt er hoch, zoomt das Bild heraus, damit er zu sehen bleibt.
-    const wantZoom = Math.max(0.5, Math.min(1, (H - 52) / (H - s.y + 34)));
-    zoom += (wantZoom - zoom) * Math.min(1, 0.08 * dt);
-    for (const p of snow) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.12 * dt; p.life -= 0.035 * dt; }
+    // Je schneller er ist, desto weiter zoomt das Bild heraus: so sieht man immer gut eine Sekunde voraus.
+    // Fliegt er hoch, zoomt es zusätzlich heraus, damit er zu sehen bleibt.
+    const speed = Math.hypot(s.vx, s.vy);
+    const wantZoom = Math.max(0.3, Math.min(0.52 - 0.013 * (speed - 3), 0.52, (H - 44) / (FLOOR - s.y + 36)));
+    zoom += (wantZoom - zoom) * Math.min(1, 0.06 * dt);
+    for (const p of snow) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.2 * dt; p.life -= 0.035 * dt; }
     snow = snow.filter((p) => p.life > 0);
   }
   const oval = (x, y, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill(); };
+  // Der Pinguin schrumpft beim Herauszoomen nur wenig mit, damit er gut zu sehen bleibt.
+  const sprite = () => (0.5 + 0.7 * zoom) / zoom;
+  // Tannen am Hang, immer an denselben Stellen: an ihnen sieht man, wie schnell es geht.
+  const treeAt = (i) => i * 170 + 60 * Math.sin(i * 12.9898);
   /** Der Pinguin, Bauch nach unten, Schnabel nach vorn. Ursprung ist der Punkt, an dem der Bauch den Schnee berührt. */
   function penguin() {
     const flying = !s.ground && !hold;
@@ -109,7 +118,8 @@ export default function mount(root, ctx) {
       g.save(); g.translate(3, -15); g.rotate(angle); g.fillStyle = colour; oval(-length * 0.8, 0, length, 4.2); g.restore();
     };
     g.save();
-    g.translate(90, s.y);
+    g.translate(s.x, s.y);
+    g.scale(sprite(), sprite());
     g.rotate(tilt);
     if (flying) g.translate(0, -1.5 * beat); // jeder Flügelschlag hebt ihn ein wenig
     wing(tucked ? -0.3 : flying ? 0.25 - 1.0 * beat : wingAngle, "#1b1530", flying ? 13 : 10); // der hintere Flügel schlägt gegenläufig
@@ -138,25 +148,33 @@ export default function mount(root, ctx) {
     sky.addColorStop(1, `rgb(${Math.round(246 - 120 * dusk)},${Math.round(180 - 110 * dusk)},${Math.round(200 - 90 * dusk)})`);
     g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
-    const cam = s.x - 90;
-    // Die Welt wird um den Punkt unten am Pinguin skaliert; er bleibt also waagerecht an seiner Stelle.
+    // Ferne Berge ziehen langsam vorbei.
+    g.fillStyle = `rgba(255,255,255,${0.16 - 0.08 * dusk})`;
+    g.beginPath(); g.moveTo(0, H);
+    for (let px = 0; px <= W; px += 6) { const wx = s.x * 0.12 + px; g.lineTo(px, 150 - 34 * Math.sin(wx / 47) - 16 * Math.sin(wx / 19 + 2)); }
+    g.lineTo(W, H); g.closePath(); g.fill();
+    // Ab hier Weltkoordinaten: der Pinguin steht bei PX, der untere Bildrand liegt auf FLOOR.
     g.save();
-    g.translate(90, H); g.scale(zoom, zoom); g.translate(-90, -H);
-    const from = 90 - 90 / zoom - 4, to = 90 + (W - 90) / zoom + 4;
+    g.translate(PX, H); g.scale(zoom, zoom); g.translate(-s.x, -FLOOR);
+    const from = s.x - PX / zoom - 10, to = s.x + (W - PX) / zoom + 10;
+    g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.font = "44px serif";
+    g.fillStyle = "#000"; // volle Deckkraft für die Emoji
+    for (let i = Math.floor((from - 80) / 170); treeAt(i) < to + 40; i++) { const tx = treeAt(i); if (tx > from - 40) g.fillText("🌲", tx, TERRAIN.h(tx) + 6); }
     g.fillStyle = "#fbe9f3";
     g.beginPath();
-    g.moveTo(from, H + 4);
-    for (let px = from; px <= to; px += 4) g.lineTo(px, TERRAIN.h(cam + px));
-    g.lineTo(to, H + 4);
+    g.moveTo(from, FLOOR + 40);
+    for (let wx = from; wx <= to; wx += 6) g.lineTo(wx, TERRAIN.h(wx));
+    g.lineTo(to, TERRAIN.h(to)); g.lineTo(to, FLOOR + 40);
     g.closePath();
     g.fill();
-    const goalX = 40 + target - cam;
-    g.textAlign = "center"; g.textBaseline = "middle";
-    if (goalX > from - 30 && goalX < to + 30) { g.font = "30px serif"; g.fillText("🏁", goalX, TERRAIN.h(40 + target) - 18); }
-    for (const p of snow) { g.fillStyle = `rgba(255,255,255,${Math.max(0, p.life) * 0.9})`; oval(p.x - cam, p.y, 2.2, 2.2); }
+    const goalX = 40 + target;
+    if (goalX > from - 60 && goalX < to + 60) { g.fillStyle = "#000"; g.font = "64px serif"; g.fillText("🏁", goalX, TERRAIN.h(goalX) + 4); }
+    const k = sprite();
+    for (const p of snow) { g.fillStyle = `rgba(255,255,255,${Math.max(0, p.life) * 0.9})`; oval(p.x, p.y, 2.2 * k, 2.2 * k); }
     if (!s.ground) { // Schatten auf dem Schnee zeigt, wie hoch er fliegt
-      const gy = TERRAIN.h(s.x), high = Math.min(1, (gy - s.y) / 120);
-      g.fillStyle = `rgba(90,50,90,${0.22 - 0.14 * high})`; oval(90, gy + 1, 13 - 5 * high, 3);
+      const gy = TERRAIN.h(s.x), high = Math.min(1, (gy - s.y) / 260);
+      g.fillStyle = `rgba(90,50,90,${0.22 - 0.14 * high})`; oval(s.x, gy + 1, (13 - 5 * high) * k, 3 * k);
     }
     penguin();
     g.restore();

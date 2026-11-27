@@ -19,7 +19,7 @@ export const DAYS = [
     params: { words: ["PLAETZCHEN", "ZIMTSTERN", "LICHTERKETTE", "NUSSKNACKER", "BESCHERUNG", "SCHLITTEN", "WEIHNACHTSMARKT", "ADVENTSKRANZ", "KRIPPENSPIEL", "CHRISTSTOLLEN"] },
     code: "schneemann-d4v6-wort" },
   { day: 6, game: "huepfer", title: "Wichtelsprung", intro: "Der Wichtel hüpft von selbst. Lenk ihn nach links und rechts von Wolke zu Wolke, bis hinauf zum Stern. Finger aufs Spielfeld halten, die Knöpfe oder die Pfeiltasten. Wer unten herausfällt, fängt neu an.", params: { target: 2000 }, code: "lichter-n5c2-folge" },
-  { day: 7, game: "labyrinth", title: "Labyrinth", intro: "Führe den Wichtel zum Geschenk. Pfeiltasten, Wischen oder die Knöpfe.", code: "labyrinth-r9t3-weg" },
+  { day: 7, game: "sprint", title: "Wichtelsprint", intro: "Der Wichtel sprintet zum Schlitten. Wische oder nimm die Pfeile: Spur wechseln, über Geschenke springen, unter der Zuckerstange durchrutschen. Drei Herzen, zehn Sterne bringen eins zurück.", params: { target: 350 }, code: "labyrinth-r9t3-weg" },
   { day: 8, game: "quiz", title: "Weihnachtsquiz", intro: "Fünf Fragen, alle müssen stimmen. Bei einem Fehler geht es von vorn los.",
     params: { questions: [
       { q: "Aus welchem Land stammt der Brauch des geschmückten Weihnachtsbaums?", a: ["Deutschland", "Norwegen", "USA", "Italien"], c: 0 },
@@ -42,7 +42,7 @@ export const DAYS = [
   { day: 19, game: "wichtel", title: "Wichtel klopfen", intro: "Die Wichtel schauen aus den Löchern. Triff 15 in 30 Sekunden.", params: { target: 15, seconds: 30 }, code: "wichtel-l6n1-klopf" },
   { day: 20, game: "unterschiede", title: "Fünf Unterschiede", intro: "Die beiden Bilder unterscheiden sich an fünf Stellen. Tipp sie im zweiten Bild an (rechts, auf dem Handy unten).", code: "unterschiede-g4h8-fuenf" },
   { day: 21, game: "mastermind", title: "Kugel-Code", intro: "Der Computer hat sich vier verschiedene Farben in einer Reihenfolge ausgedacht. Du tippst, er antwortet mit Kugeln: schwarz heißt richtige Farbe am richtigen Platz, weiß heißt richtige Farbe am falschen Platz. Zehn Versuche.", code: "kugeln-j7d3-code" },
-  { day: 22, game: "wings", title: "Pinguinrutsche", intro: "Der Pinguin rutscht und fliegt ins Ziel, bevor es dunkel wird. Halten macht ihn schwer: bergab gibt das Schwung. Vor dem Anstieg loslassen, dann hebt er an der Kuppe ab und fliegt flügelschlagend weiter. Halten in der Luft heißt Sturzflug: am besten auf einem Abhang landen.", params: { target: 8600, seconds: 45 }, code: "pinguin-h8w3-rutsche" },
+  { day: 22, game: "wings", title: "Pinguinrutsche", intro: "Der Pinguin rutscht und fliegt ins Ziel, bevor es dunkel wird. Halten macht ihn schwer: bergab gibt das Schwung. Vor dem Anstieg loslassen, dann hebt er an der Kuppe ab und fliegt flügelschlagend weiter. Halten in der Luft heißt Sturzflug: am besten auf einem Abhang landen.", params: { target: 12000, seconds: 45 }, code: "pinguin-h8w3-rutsche" },
   { day: 23, game: "stapeln", title: "Geschenke stapeln", intro: "Die Teile fallen von oben. Schieb und dreh sie so, dass Reihen voll werden: Volle Reihen verschwinden. Schaffe fünf Reihen.", params: { target: 5 }, code: "stapel-d2q7-reihen" },
   { day: 24, game: "minesweeper", title: "Lawinensuche", intro: "Fünf Lawinen verstecken sich im Feld. Deck alle sicheren Felder auf. Zahlen zeigen, wie viele Lawinen angrenzen.", params: { size: 6, mines: 5 }, code: "lawine-q3z9-sieben" },
 ];
