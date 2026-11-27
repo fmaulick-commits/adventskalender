@@ -249,21 +249,24 @@ async function onDoorClick(entry, door) {
     toast(`Türchen ${entry.day} öffnet erst am ${entry.day}. Dezember.`);
     return;
   }
-  openModal(entry, async () => {
-    const day = entry.day;
-    const a = await firstImage(day).catch(() => null);
-    const code = state.opened[day];
-    const hasSecond = Boolean(partOf(day, "b"));
-    const b = code && hasSecond ? await unlockImage(day, "b", code).catch(() => null) : null;
-    if (a && !state.seen[day]) {
-      state.seen[day] = true;
-      saveState(state);
-      showThumb(day);
-    }
-    if (b || (a && !hasSecond)) return revealView(entry, a, b, false);
-    if (a) return firstView(entry, a);
-    return gameView(entry); // kein freies Bild vorhanden: direkt zum Spiel
-  });
+  openModal(entry, () => renderDoor(entry));
+}
+
+/** Zeigt, was hinter dem Türchen gerade zu sehen ist: beide Bilder, das erste mit Einladung zum Spiel, oder das Spiel. */
+async function renderDoor(entry) {
+  const day = entry.day;
+  const a = await firstImage(day).catch(() => null);
+  const code = state.opened[day];
+  const hasSecond = Boolean(partOf(day, "b"));
+  const b = code && hasSecond ? await unlockImage(day, "b", code).catch(() => null) : null;
+  if (a && !state.seen[day]) {
+    state.seen[day] = true;
+    saveState(state);
+    showThumb(day);
+  }
+  if (b || (a && !hasSecond)) return revealView(entry, a, b, false);
+  if (a) return firstView(entry, a);
+  return gameView(entry); // kein freies Bild vorhanden: direkt zum Spiel
 }
 
 // ---------- Modal ----------
@@ -280,6 +283,7 @@ function runCleanups() {
   }
 }
 modal.addEventListener("close", () => {
+  modal.classList.remove("photo-view");
   runCleanups();
   modalBody.replaceChildren();
 });
@@ -288,7 +292,8 @@ modal.addEventListener("click", (e) => {
   if (e.target === modal) modal.close();
 });
 
-async function gameView(entry) {
+async function gameView(entry, { replay = false } = {}) {
+  modal.classList.remove("photo-view");
   let mod;
   try {
     mod = await import(`./games/${entry.game}.js`);
@@ -299,7 +304,9 @@ async function gameView(entry) {
   }
   const root = h("div", { class: "game", dataset: { game: entry.game } });
   modalTitle.textContent = `${entry.day}. Dezember · ${entry.title}`;
-  modalBody.replaceChildren(h("p", { class: "intro" }, entry.intro), root);
+  // Beim erneuten Spielen führt ein Knopf zurück zu den Bildern, ohne dass man gewinnen muss.
+  const back = replay ? h("button", { class: "link-btn", type: "button", id: "backToPhotos", onClick: () => { runCleanups(); renderDoor(entry); } }, "← Zurück zu den Bildern") : null;
+  modalBody.replaceChildren(...[back, h("p", { class: "intro" }, entry.intro), root].filter(Boolean));
   modalBody.scrollTop = 0;
   let busy = false;
   const ctx = {
@@ -363,30 +370,41 @@ function keepBoardAbovePad(root) {
   });
 }
 
-const closeRow = (label = "Schließen") =>
-  h("div", { class: "row center" }, h("button", { class: "btn btn-primary", type: "button", onClick: () => modal.close() }, label));
 const picture = (url, alt, caption) => h("figure", { class: "reveal" }, h("img", { src: url, alt }), caption ? h("figcaption", {}, caption) : null);
 
-/** Das freie Bild des Tages, darunter die Einladung zum Spiel um das zweite. */
+/** Das freie Bild des Tages, daneben oder darunter die Einladung zum Spiel um das zweite. */
 function firstView(entry, a) {
   modalTitle.textContent = `${entry.day}. Dezember`;
+  modal.classList.add("photo-view");
   modalBody.replaceChildren(
-    picture(a, `Erstes Bild hinter Türchen ${entry.day}`),
-    h("div", { class: "second-teaser" },
-      h("p", {}, h("strong", {}, "Da wartet noch ein zweites Bild. "), `Gewinne „${entry.title}“, dann gehört es dir.`),
-      h("button", { class: "btn btn-primary", type: "button", id: "playBtn", onClick: () => gameView(entry) }, "Spiel starten"),
+    h("div", { class: "photos one split" },
+      picture(a, `Erstes Bild hinter Türchen ${entry.day}`),
+      h("div", { class: "side" },
+        h("div", { class: "second-teaser" },
+          h("p", {}, h("strong", {}, "Da wartet noch ein zweites Bild. "), `Gewinne „${entry.title}“, dann gehört es dir.`),
+          h("button", { class: "btn btn-primary", type: "button", id: "playBtn", onClick: () => gameView(entry) }, "Spiel starten"),
+        ),
+        h("button", { class: "btn", type: "button", onClick: () => modal.close() }, "Später spielen"),
+      ),
     ),
-    h("div", { class: "row center" }, h("button", { class: "btn", type: "button", onClick: () => modal.close() }, "Später spielen")),
   );
   modalBody.scrollTop = 0;
 }
 
-/** Beide Bilder. Direkt nach dem Sieg steht das gewonnene Bild oben. */
+/** Beide Bilder. Direkt nach dem Sieg steht das gewonnene Bild vorn. Das Spiel lässt sich jederzeit noch einmal spielen. */
 function revealView(entry, a, b, fresh) {
   modalTitle.textContent = `${entry.day}. Dezember`;
+  modal.classList.add("photo-view");
   const first = a ? picture(a, `Erstes Bild hinter Türchen ${entry.day}`, b ? "Bild 1" : null) : null;
   const second = b ? picture(b, `Zweites Bild hinter Türchen ${entry.day}`, fresh ? "Gewonnen! Dein zweites Bild" : "Bild 2") : null;
-  modalBody.replaceChildren(...[fresh ? second : first, fresh ? first : second, closeRow()].filter(Boolean));
+  const pics = [fresh ? second : first, fresh ? first : second].filter(Boolean);
+  modalBody.replaceChildren(
+    h("div", { class: `photos ${pics.length === 2 ? "two" : "one"}` }, ...pics),
+    h("div", { class: "row center photo-actions" },
+      b ? h("button", { class: "btn", type: "button", id: "replayBtn", onClick: () => gameView(entry, { replay: true }) }, `Spiel des Tages noch einmal spielen`) : null,
+      h("button", { class: "btn btn-primary", type: "button", onClick: () => modal.close() }, "Schließen"),
+    ),
+  );
   modalBody.scrollTop = 0;
   if (fresh) burstSnow();
 }

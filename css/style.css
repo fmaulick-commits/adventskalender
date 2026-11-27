@@ -339,11 +339,37 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
 }
 
 /* Zwei Bilder je Türchen */
-.reveal + .reveal { margin-top: 18px; }
 .reveal figcaption { margin-top: 8px; }
-.second-teaser { margin: 16px 0 0; padding: 14px; border-radius: 12px; background: #fff; border-left: 4px solid var(--red-2); display: grid; gap: 10px; justify-items: start; }
+.second-teaser { margin: 0; padding: 14px; border-radius: 12px; background: #fff; border-left: 4px solid var(--red-2); display: grid; gap: 10px; justify-items: start; }
 .second-teaser p { margin: 0; line-height: 1.45; }
 .row.center { justify-content: center; }
+.link-btn { font: inherit; background: none; border: 0; padding: 4px 0 10px; color: var(--red); cursor: pointer; text-decoration: underline; }
+
+/* Foto-Ansichten: hochkant am Handy untereinander, sobald Platz ist nebeneinander.
+   --photo-max ist die Bildhöhe, bei der Bilder und Knöpfe zusammen ins Fenster passen. */
+.modal.photo-view { width: min(96vw, 1040px); }
+.photos { display: grid; gap: 16px; --photo-max: 62vh; }
+.photos .reveal img { max-height: var(--photo-max); }
+/* Hochkant: das Bild lässt Platz für die Einladung zum Spiel, damit der Knopf ohne Scrollen zu sehen ist. */
+.photos.one.split { --photo-max: max(190px, calc(100vh - 330px)); }
+.photos .side { display: grid; gap: 12px; justify-items: center; align-content: center; }
+.photo-actions { margin-top: 16px; }
+@media (min-width: 700px), (min-width: 520px) and (max-height: 500px) {
+  .photos.two { grid-template-columns: 1fr 1fr; align-items: center; --photo-max: calc(92vh - 215px); }
+  .photos.one.split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; --photo-max: calc(92vh - 120px); }
+}
+/* Handy quer: wenig Höhe, also schmaler Kopf, keine Bildunterschriften, fast volle Höhe fürs Bild. */
+@media (min-width: 520px) and (max-height: 500px) {
+  .modal { max-height: 96vh; }
+  .modal-head { padding: 8px 14px; }
+  .modal-head h2 { font-size: 1rem; }
+  .modal-body { padding: 12px; max-height: calc(96vh - 46px); }
+  .photos figcaption { display: none; }
+  .photos.two { --photo-max: calc(96vh - 142px); }
+  .photos.one.split { --photo-max: calc(96vh - 76px); }
+  .photo-actions { margin-top: 10px; }
+  .second-teaser { padding: 10px; }
+}
 .door.complete .door-inside::before { content: "★"; position: absolute; left: 6px; top: 3px; font-size: 0.9rem; color: var(--gold-2); text-shadow: 0 1px 3px #000; }
 
 /* Toast */
