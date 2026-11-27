@@ -6,7 +6,11 @@ export const CONFIG = {
   // Vorschau zum Testen: ?vorschau=1 hebt die Tagessperre auf (gelöst werden muss trotzdem).
   // Vor dem Verteilen auf null setzen, dann gibt es keinen Vorschaumodus mehr.
   previewParam: null,
+  // Testseite: hebt die Tagessperre dauerhaft auf und merkt sich den Fortschritt
+  // getrennt vom echten Kalender. tools/export-site.mjs setzt das nur für den
+  // Unterordner test/; hier bleibt es false.
+  testMode: false,
   // Titel oben auf der Seite.
   title: "Adventskalender 2026",
-  subtitle: "Jeden Tag ein Rätsel, dahinter ein Bild.",
+  subtitle: "Jeden Tag ein Bild. Und ein zweites, wenn du das Spiel gewinnst.",
 };

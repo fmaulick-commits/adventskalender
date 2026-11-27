@@ -3,7 +3,10 @@ import { DAYS } from "./days.js";
 import { decryptBytes, freeCode } from "./crypto.js";
 import { h, mulberry32, shuffle, sleep } from "./ui.js";
 
-const STORAGE_KEY = `adventskalender:${CONFIG.year}`;
+// Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
+// darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
+// im echten Kalender schon Türchen offen.
+const STORAGE_KEY = `adventskalender:${CONFIG.year}${CONFIG.testMode ? ":test" : ""}`;
 const grid = document.getElementById("calendar");
 const modal = document.getElementById("modal");
 const modalBody = document.getElementById("modalBody");
@@ -86,7 +89,7 @@ function renderCountdown() {
   }
   const n = nextUnlockDay();
   if (!n || preview) {
-    countdownEl.textContent = preview ? "Vorschau: alle Türchen frei" : "Alle Türchen sind frei";
+    countdownEl.textContent = CONFIG.testMode ? "Testseite: alle Türchen frei, Platzhalterbilder" : preview ? "Vorschau: alle Türchen frei" : "Alle Türchen sind frei";
     return;
   }
   const ms = Math.max(0, unlockInstant(n) - now());
@@ -368,7 +371,14 @@ async function main() {
   document.getElementById("title").textContent = CONFIG.title;
   document.getElementById("subtitle").textContent = CONFIG.subtitle;
   document.title = CONFIG.title;
-  preview = Boolean(CONFIG.previewParam) && new URLSearchParams(location.search).has(CONFIG.previewParam);
+  preview = CONFIG.testMode || (Boolean(CONFIG.previewParam) && new URLSearchParams(location.search).has(CONFIG.previewParam));
+  if (CONFIG.testMode) {
+    const reset = h("button", { class: "btn", type: "button", id: "resetTest", onClick: () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch { /* egal */ }
+      location.reload();
+    } }, "Test zurücksetzen: alle Türchen wieder schließen");
+    document.querySelector(".site-foot").append(h("p", {}, reset));
+  }
   startSnow();
   try {
     manifest = await (await fetch("images/manifest.json", { cache: "no-store" })).json();
