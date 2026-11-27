@@ -133,13 +133,29 @@ function partOf(day, part) {
   if (e[part]) return e[part];
   return part === "b" && e.file ? e : null; // altes Format: ein Bild je Türchen, hinter dem Spiel
 }
+/** Bildtyp am Inhalt erkennen statt dem Verzeichnis zu glauben: Ein SVG, das als JPEG ausgegeben wird, bleibt leer. */
+function sniffMime(buffer) {
+  const b = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 256));
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return "image/gif";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+  const head = new TextDecoder().decode(b).trimStart().toLowerCase();
+  if (head.startsWith("<svg") || head.startsWith("<?xml")) return "image/svg+xml";
+  return "";
+}
 /** Liefert eine Object-URL oder null bei falschem Code. */
 async function unlockImage(day, part, code) {
   const key = `${day}${part}`;
   if (imageUrls.has(key)) return imageUrls.get(key);
   const entry = partOf(day, part);
   if (!entry) throw new Error(`Kein Bild ${part} für Tag ${day} in images/manifest.json`);
-  const res = await fetch(`${imagesBase}${entry.file}`, { cache: "force-cache" });
+  // Die Adresse trägt die Version der Datei (?v=…). Ändert sich ein Bild, ändert sich
+  // die Adresse, und kein Browser kann mehr eine ältere Datei gleichen Namens aus
+  // seinem Speicher liefern. Vorher hieß es hier "force-cache": Wer die Seite mit
+  // Platzhaltern getestet hatte, bekam nach dem Einspielen der Fotos weiter die
+  // alten Dateien, und das Bild blieb leer.
+  const res = await fetch(`${imagesBase}${entry.file}${entry.v ? `?v=${entry.v}` : ""}`, entry.v ? {} : { cache: "no-cache" });
   if (!res.ok) throw new Error(`Bild ${entry.file} fehlt`);
   let plain;
   try {
@@ -147,7 +163,7 @@ async function unlockImage(day, part, code) {
   } catch {
     return null;
   }
-  const url = URL.createObjectURL(new Blob([plain], { type: entry.mime }));
+  const url = URL.createObjectURL(new Blob([plain], { type: sniffMime(plain) || entry.mime }));
   imageUrls.set(key, url);
   return url;
 }
