@@ -107,6 +107,24 @@ export function toast(msg, ms = 2600) {
 }
 
 // ---------- Bilder ----------
+// Wo die Bilder liegen, sagt die Konfiguration. Browser halten ältere Dateien
+// aber einige Minuten im Zwischenspeicher; trifft dann ein neues Skript auf eine
+// alte Konfiguration (oder umgekehrt), zeigt der Pfad ins Leere und es gäbe gar
+// keine Bilder. Darum werden die möglichen Orte der Reihe nach probiert.
+let imagesBase = CONFIG.imagesBase || "images/";
+async function loadManifest() {
+  const candidates = [...new Set([CONFIG.imagesBase, CONFIG.testMode ? "../images/" : null, "images/", "../images/"].filter(Boolean))];
+  for (const base of candidates) {
+    try {
+      const res = await fetch(`${base}manifest.json`, { cache: "no-store" });
+      if (!res.ok) continue;
+      const data = await res.json();
+      imagesBase = base;
+      return data;
+    } catch { /* nächsten Ort probieren */ }
+  }
+  throw new Error("kein Bildverzeichnis gefunden");
+}
 // Jedes Türchen hat zwei Bilder. "a" ist frei, sobald das Datum erreicht ist,
 // "b" gibt es erst nach dem gewonnenen Spiel (sein Schlüssel ist die Lösung).
 function partOf(day, part) {
@@ -121,7 +139,7 @@ async function unlockImage(day, part, code) {
   if (imageUrls.has(key)) return imageUrls.get(key);
   const entry = partOf(day, part);
   if (!entry) throw new Error(`Kein Bild ${part} für Tag ${day} in images/manifest.json`);
-  const res = await fetch(`${CONFIG.imagesBase || "images/"}${entry.file}`, { cache: "force-cache" });
+  const res = await fetch(`${imagesBase}${entry.file}`, { cache: "force-cache" });
   if (!res.ok) throw new Error(`Bild ${entry.file} fehlt`);
   let plain;
   try {
@@ -416,7 +434,7 @@ async function main() {
   }
   startSnow();
   try {
-    manifest = await (await fetch(`${CONFIG.imagesBase || "images/"}manifest.json`, { cache: "no-store" })).json();
+    manifest = await loadManifest();
   } catch {
     toast("images/manifest.json fehlt. Erst tools/encrypt.mjs ausführen.", 6000);
   }
