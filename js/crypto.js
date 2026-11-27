@@ -17,6 +17,13 @@ export function normalizeCode(s) {
     .replace(/[^a-z0-9-]/g, "");
 }
 
+/**
+ * Code für das erste Bild eines Türchens. Es braucht kein Rätsel, sondern nur das
+ * Datum; der Code steht deshalb offen hier und schützt allein davor, dass die
+ * Bilddatei im Repo oder per direkter Adresse einfach anzusehen ist.
+ */
+export const freeCode = (day) => `frei-${day}`;
+
 export async function deriveKey(code, year, day, usages) {
   const base = await subtle.importKey("raw", enc.encode(normalizeCode(code)), "PBKDF2", false, ["deriveKey"]);
   return subtle.deriveKey(

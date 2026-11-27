@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import { DAYS } from "./days.js";
-import { decryptBytes } from "./crypto.js";
+import { decryptBytes, freeCode } from "./crypto.js";
 import { h, mulberry32, shuffle, sleep } from "./ui.js";
 
 const STORAGE_KEY = `adventskalender:${CONFIG.year}`;
@@ -30,12 +30,12 @@ let cleanups = [];
 const imageUrls = new Map();
 
 // ---------- Fortschritt ----------
+// seen[Tag]: das erste Bild wurde angesehen. opened[Tag] = Code: das Spiel ist
+// gewonnen, das zweite Bild gehört dazu.
 function loadState() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { opened: {} };
-  } catch {
-    return { opened: {} };
-  }
+  let st;
+  try { st = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { st = null; }
+  return { seen: {}, opened: {}, ...(st || {}) };
 }
 function saveState(state) {
   try {
@@ -104,39 +104,46 @@ export function toast(msg, ms = 2600) {
 }
 
 // ---------- Bilder ----------
-async function fetchEncrypted(day) {
-  const entry = manifest[String(day)];
-  if (!entry) throw new Error(`Kein Bild für Tag ${day} in images/manifest.json`);
-  const res = await fetch(`images/${entry.file}`, { cache: "force-cache" });
-  if (!res.ok) throw new Error(`Bild ${entry.file} fehlt`);
-  return { bytes: await res.arrayBuffer(), mime: entry.mime };
+// Jedes Türchen hat zwei Bilder. "a" ist frei, sobald das Datum erreicht ist,
+// "b" gibt es erst nach dem gewonnenen Spiel (sein Schlüssel ist die Lösung).
+function partOf(day, part) {
+  const e = manifest[String(day)];
+  if (!e) return null;
+  if (e[part]) return e[part];
+  return part === "b" && e.file ? e : null; // altes Format: ein Bild je Türchen, hinter dem Spiel
 }
 /** Liefert eine Object-URL oder null bei falschem Code. */
-async function unlockImage(day, code) {
-  if (imageUrls.has(day)) return imageUrls.get(day);
-  const { bytes, mime } = await fetchEncrypted(day);
+async function unlockImage(day, part, code) {
+  const key = `${day}${part}`;
+  if (imageUrls.has(key)) return imageUrls.get(key);
+  const entry = partOf(day, part);
+  if (!entry) throw new Error(`Kein Bild ${part} für Tag ${day} in images/manifest.json`);
+  const res = await fetch(`images/${entry.file}`, { cache: "force-cache" });
+  if (!res.ok) throw new Error(`Bild ${entry.file} fehlt`);
   let plain;
   try {
-    plain = await decryptBytes(bytes, code, CONFIG.year, day);
+    plain = await decryptBytes(await res.arrayBuffer(), code, CONFIG.year, day);
   } catch {
     return null;
   }
-  const url = URL.createObjectURL(new Blob([plain], { type: mime }));
-  imageUrls.set(day, url);
+  const url = URL.createObjectURL(new Blob([plain], { type: entry.mime }));
+  imageUrls.set(key, url);
   return url;
 }
+const firstImage = (day) => (partOf(day, "a") ? unlockImage(day, "a", freeCode(day)) : Promise.resolve(null));
 
 // ---------- Kalender ----------
 function doorEl(entry) {
   const unlocked = isUnlocked(entry.day);
-  const opened = Boolean(state.opened[entry.day]);
+  const complete = Boolean(state.opened[entry.day]);
+  const seen = complete || Boolean(state.seen[entry.day]);
   const door = h(
     "button",
     {
-      class: `door${unlocked ? " unlocked" : " locked"}${opened ? " opened" : ""}`,
+      class: `door${unlocked ? " unlocked" : " locked"}${seen ? " opened" : ""}${complete ? " complete" : ""}`,
       type: "button",
       dataset: { day: entry.day },
-      "aria-label": `Türchen ${entry.day}${opened ? ", geöffnet" : unlocked ? ", bereit" : ", noch geschlossen"}`,
+      "aria-label": `Türchen ${entry.day}${complete ? ", beide Bilder offen" : seen ? ", erstes Bild offen, Spiel noch offen" : unlocked ? ", bereit" : ", noch geschlossen"}`,
       onClick: () => onDoorClick(entry, door),
     },
     h("span", { class: "door-face" }, h("span", { class: "door-number" }, entry.day)),
@@ -148,15 +155,18 @@ function renderCalendar() {
   grid.replaceChildren();
   const order = shuffle(DAYS, mulberry32(CONFIG.year * 7919));
   for (const entry of order) grid.append(doorEl(entry));
-  for (const [day, code] of Object.entries(state.opened)) showThumb(Number(day), code);
+  const days = new Set([...Object.keys(state.seen), ...Object.keys(state.opened)].map(Number));
+  for (const day of days) if (isUnlocked(day)) showThumb(day);
 }
-async function showThumb(day, code) {
+async function showThumb(day) {
   const door = grid.querySelector(`[data-day="${day}"]`);
   if (!door) return;
-  const url = await unlockImage(day, code).catch(() => null);
+  const code = state.opened[day];
+  const url = (await firstImage(day).catch(() => null)) || (code ? await unlockImage(day, "b", code).catch(() => null) : null);
   if (!url) return;
   door.querySelector(".door-inside").style.backgroundImage = `url("${url}")`;
   door.classList.add("opened");
+  door.classList.toggle("complete", Boolean(code));
 }
 
 async function onDoorClick(entry, door) {
@@ -167,18 +177,27 @@ async function onDoorClick(entry, door) {
     toast(`Türchen ${entry.day} öffnet erst am ${entry.day}. Dezember.`);
     return;
   }
-  const code = state.opened[entry.day];
-  if (code) {
-    const url = await unlockImage(entry.day, code).catch(() => null);
-    if (url) return openModal(entry, () => revealView(entry, url));
-  }
-  openModal(entry, () => gameView(entry));
+  openModal(entry, async () => {
+    const day = entry.day;
+    const a = await firstImage(day).catch(() => null);
+    const code = state.opened[day];
+    const hasSecond = Boolean(partOf(day, "b"));
+    const b = code && hasSecond ? await unlockImage(day, "b", code).catch(() => null) : null;
+    if (a && !state.seen[day]) {
+      state.seen[day] = true;
+      saveState(state);
+      showThumb(day);
+    }
+    if (b || (a && !hasSecond)) return revealView(entry, a, b, false);
+    if (a) return firstView(entry, a);
+    return gameView(entry); // kein freies Bild vorhanden: direkt zum Spiel
+  });
 }
 
 // ---------- Modal ----------
 function openModal(entry, render) {
   runCleanups();
-  modalTitle.textContent = `${entry.day}. Dezember · ${entry.title}`;
+  modalTitle.textContent = `${entry.day}. Dezember`;
   modalBody.replaceChildren(h("p", { class: "muted" }, "Lädt …"));
   modal.showModal();
   render();
@@ -207,7 +226,9 @@ async function gameView(entry) {
     return;
   }
   const root = h("div", { class: "game", dataset: { game: entry.game } });
+  modalTitle.textContent = `${entry.day}. Dezember · ${entry.title}`;
   modalBody.replaceChildren(h("p", { class: "intro" }, entry.intro), root);
+  modalBody.scrollTop = 0;
   let busy = false;
   const ctx = {
     day: entry.day,
@@ -215,23 +236,23 @@ async function gameView(entry) {
     code: entry.code,
     toast,
     cleanup: (fn) => cleanups.push(fn),
-    /** Versucht, mit `code` das Bild zu entschlüsseln. true = geschafft. */
+    /** Versucht, mit `code` das zweite Bild zu entschlüsseln. true = geschafft. */
     solve: async (code) => {
       if (busy) return false;
       busy = true;
       root.classList.add("busy");
       try {
-        const url = await unlockImage(entry.day, code);
+        const url = await unlockImage(entry.day, "b", code);
         if (!url) {
           toast("Das war leider nicht richtig. Versuch es noch einmal.");
           return false;
         }
         state.opened[entry.day] = code;
         saveState(state);
-        showThumb(entry.day, code);
+        showThumb(entry.day);
         runCleanups();
         await sleep(300);
-        revealView(entry, url);
+        revealView(entry, await firstImage(entry.day).catch(() => null), url, true);
         return true;
       } catch (err) {
         console.error(err);
@@ -242,7 +263,7 @@ async function gameView(entry) {
         root.classList.remove("busy");
       }
     },
-    /** Für Spiele, die man gewinnt: Erfolg melden, dann Bild öffnen. */
+    /** Für Spiele, die man gewinnt: Erfolg melden, dann das zweite Bild öffnen. */
     win: async (msg = "Geschafft!") => {
       toast(msg, 1500);
       await sleep(700);
@@ -270,15 +291,32 @@ function keepBoardAbovePad(root) {
   });
 }
 
-function revealView(entry, url) {
+const closeRow = (label = "Schließen") =>
+  h("div", { class: "row center" }, h("button", { class: "btn btn-primary", type: "button", onClick: () => modal.close() }, label));
+const picture = (url, alt, caption) => h("figure", { class: "reveal" }, h("img", { src: url, alt }), caption ? h("figcaption", {}, caption) : null);
+
+/** Das freie Bild des Tages, darunter die Einladung zum Spiel um das zweite. */
+function firstView(entry, a) {
+  modalTitle.textContent = `${entry.day}. Dezember`;
   modalBody.replaceChildren(
-    h("figure", { class: "reveal" },
-      h("img", { src: url, alt: `Bild hinter Türchen ${entry.day}` }),
-      h("figcaption", {}, `Türchen ${entry.day} ist offen. Schöne Adventszeit!`),
+    picture(a, `Erstes Bild hinter Türchen ${entry.day}`),
+    h("div", { class: "second-teaser" },
+      h("p", {}, h("strong", {}, "Da wartet noch ein zweites Bild. "), `Gewinne „${entry.title}“, dann gehört es dir.`),
+      h("button", { class: "btn btn-primary", type: "button", id: "playBtn", onClick: () => gameView(entry) }, "Spiel starten"),
     ),
-    h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "button", onClick: () => modal.close() }, "Schließen")),
+    h("div", { class: "row center" }, h("button", { class: "btn", type: "button", onClick: () => modal.close() }, "Später spielen")),
   );
-  burstSnow();
+  modalBody.scrollTop = 0;
+}
+
+/** Beide Bilder. Direkt nach dem Sieg steht das gewonnene Bild oben. */
+function revealView(entry, a, b, fresh) {
+  modalTitle.textContent = `${entry.day}. Dezember`;
+  const first = a ? picture(a, `Erstes Bild hinter Türchen ${entry.day}`, b ? "Bild 1" : null) : null;
+  const second = b ? picture(b, `Zweites Bild hinter Türchen ${entry.day}`, fresh ? "Gewonnen! Dein zweites Bild" : "Bild 2") : null;
+  modalBody.replaceChildren(...[fresh ? second : first, fresh ? first : second, closeRow()].filter(Boolean));
+  modalBody.scrollTop = 0;
+  if (fresh) burstSnow();
 }
 
 function burstSnow() {

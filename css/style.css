@@ -303,6 +303,14 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
   .sort-list .btn { padding: 10px 11px; }
 }
 
+/* Zwei Bilder je Türchen */
+.reveal + .reveal { margin-top: 18px; }
+.reveal figcaption { margin-top: 8px; }
+.second-teaser { margin: 16px 0 0; padding: 14px; border-radius: 12px; background: #fff; border-left: 4px solid var(--red-2); display: grid; gap: 10px; justify-items: start; }
+.second-teaser p { margin: 0; line-height: 1.45; }
+.row.center { justify-content: center; }
+.door.complete .door-inside::before { content: "★"; position: absolute; left: 6px; top: 3px; font-size: 0.9rem; color: var(--gold-2); text-shadow: 0 1px 3px #000; }
+
 /* Toast */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);

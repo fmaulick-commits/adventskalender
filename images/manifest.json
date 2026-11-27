@@ -1,98 +1,242 @@
 {
   "1": {
-    "file": "01.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "01a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "01b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "2": {
-    "file": "02.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "02a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "02b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "3": {
-    "file": "03.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "03a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "03b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "4": {
-    "file": "04.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "04a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "04b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "5": {
-    "file": "05.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "05a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "05b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "6": {
-    "file": "06.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "06a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "06b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "7": {
-    "file": "07.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "07a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "07b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "8": {
-    "file": "08.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "08a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "08b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "9": {
-    "file": "09.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "09a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "09b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "10": {
-    "file": "10.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "10a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "10b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "11": {
-    "file": "11.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "11a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "11b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "12": {
-    "file": "12.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "12a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "12b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "13": {
-    "file": "13.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "13a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "13b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "14": {
-    "file": "14.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "14a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "14b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "15": {
-    "file": "15.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "15a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "15b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "16": {
-    "file": "16.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "16a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "16b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "17": {
-    "file": "17.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "17a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "17b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "18": {
-    "file": "18.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "18a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "18b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "19": {
-    "file": "19.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "19a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "19b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "20": {
-    "file": "20.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "20a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "20b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "21": {
-    "file": "21.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "21a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "21b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "22": {
-    "file": "22.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "22a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "22b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "23": {
-    "file": "23.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "23a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "23b.bin",
+      "mime": "image/svg+xml"
+    }
   },
   "24": {
-    "file": "24.bin",
-    "mime": "image/svg+xml"
+    "a": {
+      "file": "24a.bin",
+      "mime": "image/svg+xml"
+    },
+    "b": {
+      "file": "24b.bin",
+      "mime": "image/svg+xml"
+    }
   }
 }
