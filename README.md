@@ -14,9 +14,14 @@ Rätsels. Quelle, Werkzeuge und Lösungen liegen in einem privaten Repository;
 
 ## Veröffentlichen
 
-Einmalig: *Settings → Pages → Build and deployment → Source: Deploy from a branch*,
-Branch `main`, Ordner `/ (root)`. Danach ist jeder Push auf `main` nach ein bis
-zwei Minuten live.
+GitHub Pages liefert den Branch `gh-pages` aus (er hat Pages beim ersten Push
+von selbst eingeschaltet). `main` und `gh-pages` sollen denselben Stand haben:
+
+```bash
+git push origin main main:gh-pages
+```
+
+Ein bis zwei Minuten später ist der neue Stand live.
 
 ## Lokal ansehen
 
