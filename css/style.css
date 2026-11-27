@@ -34,21 +34,26 @@ body {
 }
 #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .site-head, main, .site-foot { position: relative; z-index: 1; }
-.site-head { text-align: center; padding: 28px 0 12px; }
-h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3rem); margin: 0 0 4px; color: #ffd9ec; letter-spacing: 0.02em; text-shadow: 0 2px 12px rgba(0,0,0,0.4); }
+/* Auf niedrigen Bildschirmen (Handy quer) schrumpft der Kopf, damit den Türchen Platz bleibt. */
+.site-head { text-align: center; padding: clamp(6px, 3vh, 28px) 0 clamp(6px, 1.6vh, 14px); }
+@media (max-height: 460px) { #subtitle { display: none; } .countdown { margin-top: 2px; font-size: 0.85rem; } }
+h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.25rem, min(5vw, 6.5vh), 3rem); margin: 0 0 4px; color: #ffd9ec; letter-spacing: 0.02em; text-shadow: 0 2px 12px rgba(0,0,0,0.4); }
 .muted { color: var(--muted); margin: 0; }
 .countdown { margin: 10px 0 0; font-size: 0.95rem; color: var(--gold); min-height: 1.3em; }
 .site-foot { text-align: center; font-size: 0.85rem; margin-top: 32px; }
 
 /* --- Kalender --- */
+/* Spaltenzahl, Türgröße und Abstand rechnet fitCalendar() in app.js aus der
+   Bildschirmgröße, damit immer alle Türchen ohne Scrollen ins Bild passen.
+   Die Werte hier gelten nur, bis das Skript gelaufen ist. */
 .calendar {
+  --cols: 4; --door: 72px; --gap: 10px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  max-width: 760px;
-  margin: 18px auto 0;
+  grid-template-columns: repeat(var(--cols), var(--door));
+  gap: var(--gap);
+  justify-content: center;
+  margin: 0 auto;
 }
-@media (min-width: 560px) { .calendar { grid-template-columns: repeat(6, 1fr); gap: 14px; } }
 .door {
   position: relative;
   aspect-ratio: 1;
@@ -62,7 +67,7 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
 }
 .door:focus-visible { outline: 2px solid var(--gold-2); }
 .door-inside, .door-face {
-  position: absolute; inset: 0; border-radius: var(--radius);
+  position: absolute; inset: 0; border-radius: min(var(--radius), calc(var(--door) * 0.18));
 }
 .door-inside {
   z-index: 0;
@@ -82,7 +87,7 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.8rem, 5vw, 3
 .door:nth-child(5n) .door-face { background: linear-gradient(145deg, #f7d9e3, #e8b4b8 55%, #c58f9a); }
 .door:nth-child(5n) .door-number { color: #6a2a4a; text-shadow: none; }
 .door-number {
-  font-family: var(--font); font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: 700; color: var(--paper);
+  font-family: var(--font); font-size: clamp(0.85rem, calc(var(--door) * 0.36), 2.4rem); font-weight: 700; color: var(--paper);
   text-shadow: 0 2px 6px rgba(0,0,0,0.4);
 }
 .door.locked .door-face { filter: saturate(0.5) brightness(0.75); }

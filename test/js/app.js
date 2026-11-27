@@ -154,12 +154,47 @@ function doorEl(entry) {
   );
   return door;
 }
+/**
+ * Alle Türchen sollen ohne Scrollen sichtbar sein, egal wie groß oder wie geformt
+ * der Bildschirm ist. Für jede Aufteilung der 24 Türchen (4 Spalten hochkant bis
+ * 12 Spalten auf einem flachen Querformat) wird die größte Türgröße berechnet,
+ * die in Breite UND Höhe passt; die Aufteilung mit den größten Türchen gewinnt.
+ */
+function fitCalendar() {
+  const count = grid.childElementCount || DAYS.length;
+  const viewW = document.documentElement.clientWidth;
+  const viewH = window.innerHeight;
+  const top = grid.getBoundingClientRect().top + window.scrollY;
+  const availW = viewW - 24; // etwas Rand links und rechts
+  const availH = viewH - top - 10;
+  let best = null;
+  for (let cols = 2; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    if (cols * rows !== count && cols < count) continue; // nur volle Reihen
+    for (const gap of [14, 10, 8, 6, 4]) {
+      const size = Math.floor(Math.min((availW - (cols - 1) * gap) / cols, (availH - (rows - 1) * gap) / rows));
+      if (gap > size * 0.2 && gap > 4) continue; // Abstand soll zur Türgröße passen
+      if (!best || size > best.size) best = { cols, size, gap };
+      break;
+    }
+  }
+  if (!best) return;
+  const size = Math.max(24, Math.min(best.size, 168));
+  grid.style.setProperty("--cols", best.cols);
+  grid.style.setProperty("--door", `${size}px`);
+  grid.style.setProperty("--gap", `${best.gap}px`);
+}
+addEventListener("resize", fitCalendar);
+addEventListener("orientationchange", fitCalendar);
+if (typeof ResizeObserver === "function") new ResizeObserver(fitCalendar).observe(document.querySelector(".site-head"));
+
 function renderCalendar() {
   grid.replaceChildren();
   const order = shuffle(DAYS, mulberry32(CONFIG.year * 7919));
   for (const entry of order) grid.append(doorEl(entry));
   const days = new Set([...Object.keys(state.seen), ...Object.keys(state.opened)].map(Number));
   for (const day of days) if (isUnlocked(day)) showThumb(day);
+  fitCalendar();
 }
 async function showThumb(day) {
   const door = grid.querySelector(`[data-day="${day}"]`);
