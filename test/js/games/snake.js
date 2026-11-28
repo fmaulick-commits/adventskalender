@@ -1,4 +1,4 @@
-import { h, statusLine, directionPad, DIRS } from "../ui.js?v=8a683b3f86";
+import { h, statusLine, directionPad, DIRS } from "../ui.js?v=8c961d1bf4";
 
 export default function mount(root, ctx) {
   const target = ctx.params.target || 8;

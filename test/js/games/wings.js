@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=8a683b3f86";
+import { h, statusLine } from "../ui.js?v=8c961d1bf4";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -8,17 +8,19 @@ import { h, statusLine } from "../ui.js?v=8a683b3f86";
 // Die Physik steht als reine Funktion hier, damit sie sich ohne Browser prüfen lässt.
 
 // ---------- Die Strecke ----------
-// Wie im Vorbild wächst die Landschaft mit dem Pinguin: vier Täler, deren Hügel von Tal zu Tal breiter und
-// höher werden. Auf kleinen Hügeln lernt man das Halten und Loslassen, auf den großen holt man damit das
-// Tempo für weite, hohe Flüge. Jedes Tal mischt große und kleine Hügel, damit kein Rhythmus von selbst trägt.
-// Breite (Kuppe zu Kuppe) und Höhe wachsen gemeinsam, die Hänge bleiben also gleich steil.
+// Wie im Vorbild wächst die Landschaft mit dem Pinguin: fünf Täler, deren Hügel von Tal zu Tal breiter und
+// höher werden. Auf den kleinen lernt man das Halten und Loslassen, auf den großen holt man damit das Tempo
+// für weite, hohe Flüge. Breite (Kuppe zu Kuppe) und Höhe wachsen gemeinsam, die Hänge bleiben gleich steil.
+// Innerhalb eines Tals sind die Hügel fast gleich groß: nur so findet man einen Rhythmus. Schon die kleinsten
+// sind so breit, dass für Halten und Loslassen je gut eine halbe Sekunde bleibt.
 export const VALLEYS = [
-  { name: "Erstes Tal", hills: 9, width: 430, height: 88 },
-  { name: "Zweites Tal", hills: 9, width: 600, height: 128 },
-  { name: "Drittes Tal", hills: 9, width: 820, height: 180 },
-  { name: "Letztes Tal", hills: 8, width: 1100, height: 246 },
+  { name: "Erstes Tal", hills: 7, width: 560, height: 118 },
+  { name: "Zweites Tal", hills: 7, width: 720, height: 152 },
+  { name: "Drittes Tal", hills: 7, width: 920, height: 196 },
+  { name: "Viertes Tal", hills: 7, width: 1150, height: 246 },
+  { name: "Letztes Tal", hills: 7, width: 1400, height: 300 },
 ];
-const SIZES = [1, 0.82, 1.12, 0.68, 1.2, 0.9, 1.08, 0.74, 1.16]; // Abfolge großer und kleiner Hügel in jedem Tal
+const SIZES = [1, 0.92, 1.06, 0.95, 1.1, 0.9, 1.04, 0.96, 1.08]; // leichte Abwechslung, ohne den Rhythmus zu brechen
 const DIPS = [0, 14, -10, 22, -6, 16, -18, 8, 0]; // wie tief die Senke vor dem Hügel liegt
 
 /** Wendepunkte der Strecke, abwechselnd Kuppe und Senke. Dazwischen verläuft der Hang als halbe Kosinuswelle. */
@@ -60,16 +62,20 @@ export const TERRAIN = {
 /** In welchem Tal liegt x? 0 bis VALLEYS.length - 1. */
 export const valleyAt = (x) => { let i = 0; while (i + 1 < COURSE.starts.length && x >= COURSE.starts[i + 1]) i++; return i; };
 
-const G = 0.16, HEAVY = 3.2, DRAG = 0.0032, MIN_SPEED = 2.6, MAX_SPEED = 24, SOFT_LANDING = 0.5, UPHILL_BRAKE = 0.07;
+const G = 0.16, HEAVY = 3.2, DRAG = 0.0032, MIN_SPEED = 2.6, MAX_SPEED = 24, SOFT_LANDING = 0.7, UPHILL_BRAKE = 0.3, GRACE = 26;
 
 export function stepWings(s, hold, dt) {
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
   if (s.ground) {
-    const g = (hold ? HEAVY : 1) * G;
     const [cx, sy] = along(s.x);
+    // Schonfrist: Wer am Anstieg etwas zu spät loslässt, wird nicht bestraft. Erst wer länger als GRACE Bilder
+    // bergauf hält, ist wirklich schwer. So verzeiht das Spiel ungenaues Timing, aber nicht dauerndes Halten.
+    s.up = hold && sy < 0 ? (s.up || 0) + dt : 0;
+    const heavy = hold && (sy >= 0 || s.up > GRACE);
+    const g = (heavy ? HEAVY : 1) * G;
     let speed = s.vx * cx + s.vy * sy;
     speed += g * sy * dt - DRAG * speed * dt;
-    if (hold && sy < 0) speed -= UPHILL_BRAKE * dt; // wer sich bergauf schwer macht, drückt sich in den Hang und bremst
+    if (heavy && sy < 0) speed -= UPHILL_BRAKE * dt; // wer sich bergauf schwer macht, drückt sich in den Hang und bremst
     speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
     const vx = speed * cx, vy = speed * sy;
     const nx = s.x + vx * dt, ny = s.y + vy * dt + 0.5 * g * dt * dt;
@@ -101,7 +107,7 @@ const W = 340, H = 400, PX = 80, FLOOR = 105; // PX: wo der Pinguin im Bild steh
 
 export default function mount(root, ctx) {
   const target = Math.min(ctx.params.target || Infinity, COURSE.end - 40); // Strecke in Pixeln, höchstens bis zum Ende der Täler
-  const seconds = ctx.params.seconds || 85;
+  const seconds = ctx.params.seconds || 90;
   const canvas = h("canvas", { class: "game-canvas", width: W, height: H,
     style: { aspectRatio: `${W} / ${H}`, width: `min(100%, calc(52vh * ${W} / ${H}))`, maxWidth: "none", cursor: "pointer" } });
   const g = canvas.getContext("2d");
@@ -221,6 +227,14 @@ export default function mount(root, ctx) {
     g.lineTo(to, TERRAIN.h(to)); g.lineTo(to, FLOOR + 40);
     g.closePath();
     g.fill();
+    // Die Abhänge tragen einen goldenen Saum: dort lohnt es sich, den Pinguin schwer zu machen.
+    g.strokeStyle = "rgba(233,178,96,0.95)"; g.lineWidth = 3.5 / zoom; g.lineCap = "round";
+    g.beginPath();
+    let pen = false;
+    for (let wx = from; wx <= to; wx += stepX) {
+      if (TERRAIN.d(wx) > 0.06) { const y = TERRAIN.h(wx) + 1.5 / zoom; if (pen) g.lineTo(wx, y); else g.moveTo(wx, y); pen = true; } else pen = false;
+    }
+    g.stroke();
     const goalX = 40 + target;
     if (goalX > from - 200 && goalX < to + 200) { g.fillStyle = "#000"; g.font = `${Math.round(34 / zoom)}px serif`; g.fillText("🏁", goalX, TERRAIN.h(goalX) + 4); }
     const k = sprite();
