@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=83ec3c6300";
+import { h, statusLine } from "../ui.js?v=428b541127";
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const winner = (b) => {

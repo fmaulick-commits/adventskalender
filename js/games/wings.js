@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=83ec3c6300";
+import { h, statusLine } from "../ui.js?v=428b541127";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -199,7 +199,8 @@ export default function mount(root, ctx) {
   const canvas = h("canvas", { class: "game-canvas", width: W, height: H,
     style: { aspectRatio: `${W} / ${H}`, width: `min(100%, calc(52vh * ${W} / ${H}))`, maxWidth: "none", cursor: "pointer" } });
   const g = canvas.getContext("2d");
-  const status = statusLine();
+  const status = statusLine(); // nur für Vorleseprogramme: Strecke und Zeit stehen im Spielfenster
+  status.classList.add("sr-only");
   let s, hold = false, left, raf = 0, last = 0, alive = true, won = false, over = false, started = false;
   let now = 0, tilt = 0, zoom = 0.55, pace = 9, ground0 = 0, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen; ground0: Grundlinie, der die Kamera folgt
   let rec = null; // das Protokoll der laufenden Runde
@@ -221,13 +222,13 @@ export default function mount(root, ctx) {
     rec.data.inputs.push([clock(), down ? 1 : 0, source, Math.round(s.x), s.ground ? 1 : 0, Math.round(TERRAIN.d(s.x) * 100), r1(Math.hypot(s.vx, s.vy))]);
   }
   function logEvent(kind, ...values) { if (rec && rec.t0 && !rec.ended) rec.data.events.push([clock(), kind, ...values]); }
-  let endRecord = function (result) {
+  function endRecord(result) {
     if (!rec || !rec.t0 || rec.ended) return;
     rec.ended = true;
     rec.data.end = { result, t: clock(), x: Math.round(s.x), left: r1(left) };
     storeRun(rec.data);
     ctx.onRun?.(rec.data); // das Pinguin-Labor wertet die Runde sofort aus
-  };
+  }
 
   const meters = (px) => Math.round(px / 10);
   const say = () => status.set(`Strecke: ${meters(Math.min(s.x - 40, target))} / ${meters(target)} m · Zeit: ${Math.max(0, Math.ceil(left))} s`);
@@ -366,13 +367,32 @@ export default function mount(root, ctx) {
     }
     penguin();
     g.restore();
-    if (!started) {
-      g.fillStyle = "rgba(42,18,50,0.72)";
-      g.fillRect(20, 20, W - 40, 50);
-      g.fillStyle = "#fff5fa"; g.font = "15px system-ui, sans-serif";
-      g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText("Halten und loslassen, um zu starten", W / 2, 45);
-    }
+    hud();
+    if (!started) banner("Halten und loslassen, um zu starten");
+    else if (over) banner("Es ist dunkel geworden", `${meters(s.x - 40)} von ${meters(target)} m · gleich noch einmal`);
+  }
+  const bar = (x, y, w, hgt, r = hgt / 2) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hgt, r); else g.rect(x, y, w, hgt); g.fill(); };
+  /** Anzeige im Spielfenster: oben der Weg durch die Täler, rechts die Zeit, bis es dunkel wird. */
+  function hud() {
+    const x0 = 12, full = W - 24, done = Math.max(0, Math.min(1, (s.x - 40) / target));
+    g.fillStyle = "rgba(42,18,50,0.38)"; bar(x0, 9, full, 6);
+    g.fillStyle = "#fff5fa"; bar(x0, 9, Math.max(6, full * done), 6);
+    g.fillStyle = "rgba(42,18,50,0.55)"; // feine Striche, wo ein neues Tal beginnt
+    for (let i = 1; i < COURSE.starts.length; i++) { const at = (COURSE.starts[i] - 40) / target; if (at > 0 && at < 1) g.fillRect(x0 + full * at - 0.75, 9, 1.5, 6); }
+    const secs = Math.max(0, Math.ceil(left)), late = started && !won && secs <= 15;
+    const pw = 78, ph = 26, px = W - 12 - pw, py = 22, cy = py + ph / 2;
+    g.fillStyle = late ? "rgba(214,51,108,0.92)" : "rgba(42,18,50,0.6)"; bar(px, py, pw, ph);
+    g.strokeStyle = "#fff5fa"; g.lineWidth = 1.6; g.lineCap = "round"; // kleine Uhr
+    g.beginPath(); g.arc(px + 15, cy, 6.5, 0, Math.PI * 2); g.moveTo(px + 15, cy - 3.6); g.lineTo(px + 15, cy); g.lineTo(px + 17.8, cy + 1.6); g.stroke();
+    g.fillStyle = "#fff5fa"; g.font = "bold 15px system-ui, sans-serif"; g.textAlign = "right"; g.textBaseline = "middle";
+    g.fillText(`${secs} s`, px + pw - 10, cy + 0.5);
+  }
+  function banner(text, sub) {
+    const top = 58, tall = sub ? 62 : 46;
+    g.fillStyle = "rgba(42,18,50,0.72)"; bar(20, top, W - 40, tall, 12);
+    g.fillStyle = "#fff5fa"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${sub ? "bold " : ""}15px system-ui, sans-serif`; g.fillText(text, W / 2, top + (sub ? 21 : tall / 2));
+    if (sub) { g.font = "13px system-ui, sans-serif"; g.fillText(sub, W / 2, top + 43); }
   }
 
   // Die Quelle der Eingabe steht im Protokoll: c = Spielfeld, b = Knopf, k = Taste; u = losgelassen, x = vom Browser abgebrochen.
@@ -393,38 +413,10 @@ export default function mount(root, ctx) {
   document.addEventListener("visibilitychange", hidden);
   ctx.cleanup(() => { endRecord("abgebrochen"); alive = false; cancelAnimationFrame(raf); removeEventListener("pointerup", lifted); removeEventListener("pointercancel", cancelled); document.removeEventListener("keydown", down); document.removeEventListener("keyup", up); document.removeEventListener("visibilitychange", hidden); });
 
-  // Protokoll-Knöpfe, nur auf der Testseite: die letzten Runden kopieren oder als Datei teilen.
-  // Der Text wird vorab gepackt, damit Kopieren und Teilen direkt im Tipp passieren (Safari verlangt das).
-  let logReady = "", logCount = 0;
-  const logBox = h("textarea", { class: "log-box", readOnly: true, hidden: true, rows: 4, "aria-label": "Protokoll" });
-  async function prepareLog() { const runs = storedRuns(); logCount = runs.length; logReady = runs.length ? await logText(runs) : ""; }
-  const noLog = () => ctx.toast?.("Noch keine Runde aufgezeichnet. Spiel erst eine Runde bis zum Ende.", 2600);
-  async function copyLog() {
-    if (!logReady) return noLog();
-    try { await navigator.clipboard.writeText(logReady); ctx.toast?.(`Protokoll kopiert (${logCount} ${logCount === 1 ? "Runde" : "Runden"}). Jetzt im Chat einfügen.`, 2600); }
-    catch { logBox.value = logReady; logBox.hidden = false; logBox.focus(); logBox.select(); ctx.toast?.("Kopieren ging nicht automatisch: Text im Feld markieren und kopieren.", 3200); }
-  }
-  async function shareLog() {
-    if (!logReady) return noLog();
-    const file = new File([logReady], "pinguin-protokoll.txt", { type: "text/plain" });
-    try {
-      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "Pinguin-Protokoll" });
-    } catch (err) { if (err?.name === "AbortError") return; }
-    const link = h("a", { href: URL.createObjectURL(file), download: file.name });
-    document.body.append(link); link.click(); link.remove();
-  }
-  const logRow = ctx.debug ? h("div", { class: "log-row" },
-    h("button", { class: "btn", type: "button", id: "logCopy", onClick: copyLog }, "Protokoll kopieren"),
-    h("button", { class: "btn", type: "button", id: "logShare", onClick: shareLog }, "Als Datei teilen"),
-  ) : null;
-  const endAndPrepare = endRecord;
-  endRecord = (result) => { endAndPrepare(result); prepareLog(); };
-  prepareLog();
-
   // Für den automatischen Spieltest.
-  root.__wings = { get state() { return s; }, get hold() { return hold; }, get started() { return started; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
+  root.__wings = { get state() { return s; }, get hold() { return hold; }, get started() { return started; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; } };
 
   start();
-  root.append(...[h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn), logRow, logRow ? logBox : null].filter(Boolean));
+  root.append(h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn));
   raf = requestAnimationFrame(frame);
 }

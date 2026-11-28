@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js?v=83ec3c6300";
-import { DAYS } from "./days.js?v=83ec3c6300";
-import { decryptBytes, freeCode } from "./crypto.js?v=83ec3c6300";
-import { h, mulberry32, shuffle, sleep } from "./ui.js?v=83ec3c6300";
+import { CONFIG } from "./config.js?v=428b541127";
+import { DAYS } from "./days.js?v=428b541127";
+import { decryptBytes, freeCode } from "./crypto.js?v=428b541127";
+import { h, mulberry32, shuffle, sleep } from "./ui.js?v=428b541127";
 
 // Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
 // darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
@@ -319,7 +319,7 @@ async function gameView(entry, { replay = false } = {}) {
   setHelp(null);
   let mod;
   try {
-    mod = await import(`./games/${entry.game}.js?v=83ec3c6300`);
+    mod = await import(`./games/${entry.game}.js?v=428b541127`);
     if (token !== viewToken) return;
   } catch (err) {
     console.error(err);
@@ -334,7 +334,7 @@ async function gameView(entry, { replay = false } = {}) {
   const panel = entry.helpIcon ? h("div", { class: "help-panel", id: "helpPanel", hidden: true }, h("p", { class: "intro" }, entry.intro)) : null;
   const closeHelp = h("button", { class: "btn", type: "button", onClick: () => toggleHelp(false) }, "Anleitung schließen");
   if (panel) panel.append(closeHelp);
-  const intro = panel ? [panel, h("p", { class: "intro" }, entry.short || "Die Anleitung steckt hinter dem Fragezeichen oben.")] : [h("p", { class: "intro" }, entry.intro)];
+  const intro = panel ? [panel, h("p", { class: "intro" }, entry.short || "Die Anleitung steckt hinter dem Fragezeichen oben.")] : [h("p", { class: entry.smallIntro ? "intro small" : "intro" }, entry.intro)];
   modalBody.replaceChildren(...[back, ...intro, root].filter(Boolean));
   modalBody.scrollTop = 0;
   if (panel) setHelp(panel);
@@ -345,8 +345,6 @@ async function gameView(entry, { replay = false } = {}) {
     code: entry.code,
     toast,
     cleanup: (fn) => cleanups.push(fn),
-    /** Testseite oder Vorschau: Spiele dürfen Hilfen zur Fehlersuche zeigen, etwa ein Protokoll. */
-    debug: preview || new URLSearchParams(location.search).has("protokoll"),
     /** Legt Erklärungen des Spiels in die Anleitung hinter dem Fragezeichen. Ohne `helpIcon` gibt es sie nicht. */
     help: panel ? (...nodes) => closeHelp.before(...nodes) : null,
     /** Versucht, mit `code` das zweite Bild zu entschlüsseln. true = geschafft. */

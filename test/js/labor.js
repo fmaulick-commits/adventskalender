@@ -1,8 +1,8 @@
 // Pinguin-Labor: die Pinguinrutsche (Türchen 22) als eigene Seite zum Spielen, Messen und Verstellen.
 // Nach jeder Runde steht die Auswertung samt Streckenbild da; die Regler ändern Physik und Strecke nur hier.
-import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=9c6efd5217";
-import { analyse, parseLog } from "./games/wings-log.js?v=9c6efd5217";
-import { h } from "./ui.js?v=9c6efd5217";
+import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=eb71335f4c";
+import { analyse, parseLog } from "./games/wings-log.js?v=eb71335f4c";
+import { h } from "./ui.js?v=eb71335f4c";
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
@@ -58,7 +58,7 @@ function restart() {
   root.replaceChildren();
   delete root.__wings;
   mount(root, {
-    day: 22, params: { seconds: settings.seconds }, toast, debug: false,
+    day: 22, params: { seconds: settings.seconds }, toast,
     cleanup: (fn) => cleanups.push(fn),
     onRun: (run) => { if (run.end.result !== "abgebrochen" || run.inputs.length > 3) showRun(run, "Deine letzte Runde"); listRuns(); },
     win: async (msg) => { toast(`${msg} Gleich geht es von vorn los.`, 2200); setTimeout(restart, 2400); return true; },
