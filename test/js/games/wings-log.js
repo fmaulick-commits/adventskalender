@@ -1,6 +1,6 @@
 // Auswertung eines Protokolls der Pinguinrutsche. Läuft im Browser (Pinguin-Labor) und in Node
 // (tools/pinguin-log.mjs, tools/pinguin-test.mjs) gleich.
-import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=2f9d14fc48";
+import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=0befefba96";
 
 /** Liest den kopierten Text: gepackt („PINGU1:…“) oder reines JSON. Gibt die Liste der Runden zurück. */
 export async function parseLog(text) {
@@ -62,13 +62,16 @@ export function analyse(run) {
       if (Math.hypot(vx, vy) < 3.2) crawl++;
     }
     const takeoffs = run.events.filter((e) => e[1] === "ab"), lands = run.events.filter((e) => e[1] === "land");
+    // Flattern: Abheben und Landen innerhalb von 60 ms. Das ist kein Flug, sondern ein Fehler im Spiel.
+    let flutter = 0, liftedAt = null;
+    for (const e of run.events) { if (e[1] === "ab") liftedAt = e[0]; if (e[1] === "land" && liftedAt != null) { if (e[0] - liftedAt < 60) flutter++; liftedAt = null; } }
     const kept = lands.map((l) => (100 * l[4]) / Math.max(0.1, l[3]));
     const facts = {
       device, fps, slowFrames: pct(f.over34, f.n), result: end?.result ?? null, seconds: end ? end.t / 1000 : null, meters: end ? Math.round((end.x - 40) / 10) : null, courseM,
       valleys, presses: presses.length, cancels, shortHolds: holds.filter((h) => h < 150).length,
       pressMedian: quant(pressErr, 0.5), releaseMedian: quant(releaseErr, 0.5), press: share(pressErr), release: share(releaseErr), graceMs, heavy,
       downhillHeld: pct(downHeld, downAll), uphillHeld: pct(upHeld, upAll), airHeld: pct(airHeld, airAll), air: pct(airAll, run.samples.length), crawl: pct(crawl, run.samples.length),
-      flights: takeoffs.length, landings: lands.length, landingsUphill: lands.filter((l) => l[5] < -6).length, keptMedian: quant(kept, 0.5),
+      flights: takeoffs.length, flutter, landings: lands.length, landingsUphill: lands.filter((l) => l[5] < -6).length, keptMedian: quant(kept, 0.5),
     };
     const sources = (list) => Object.entries(list.reduce((m, i) => ((m[i[2]] = (m[i[2]] || 0) + 1), m), {})).map(([k, n]) => `${{ c: "Spielfeld", b: "Knopf", k: "Taste", a: "Autopilot", u: "losgelassen", x: "vom Browser abgebrochen" }[k] || k} ${n}`).join(", ");
     const lines = [
@@ -83,7 +86,7 @@ export function analyse(run) {
       ["Schonfrist", `${graceMs} ms bergauf halten ohne Strafe: ${heavy}× überschritten`],
       ["Halten nach Lage", `am Boden bergab ${show(facts.downhillHeld)} der Zeit (ideal: fast immer) | bergauf ${show(facts.uphillHeld)} (ideal: kaum) | in der Luft ${show(facts.airHeld)}`],
       ["Luft und Kriechen", `in der Luft ${show(facts.air)} der Zeit | kriecht (Tempo unter 3,2) ${show(facts.crawl)} der Zeit`],
-      ["Flüge und Landungen", `${facts.flights} Flüge, Tempo beim Abheben ${spread(takeoffs.map((t) => t[3]), "")} | ${facts.landings} Landungen, davon am Gegenhang ${facts.landingsUphill}, behaltenes Tempo ${spread(kept, "%")}`],
+      ["Flüge und Landungen", `${facts.flights} Flüge${flutter ? `, davon ${flutter} nur ein Flattern unter 60 ms` : ""}, Tempo beim Abheben ${spread(takeoffs.map((t) => t[3]), "")} | ${facts.landings} Landungen, davon am Gegenhang ${facts.landingsUphill}, behaltenes Tempo ${spread(kept, "%")}`],
     ];
     const away = run.events.filter((e) => e[1] === "weg").length;
     if (away) lines.push(["Hintergrund", `Die Seite war ${away}× im Hintergrund.`]);

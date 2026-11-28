@@ -1,8 +1,8 @@
 // Pinguin-Labor: die Pinguinrutsche (Türchen 22) als eigene Seite zum Spielen, Messen und Verstellen.
 // Nach jeder Runde steht die Auswertung samt Streckenbild da; die Regler ändern Physik und Strecke nur hier.
-import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=2f9d14fc48";
-import { analyse, parseLog } from "./games/wings-log.js?v=2f9d14fc48";
-import { h } from "./ui.js?v=2f9d14fc48";
+import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=0befefba96";
+import { analyse, parseLog } from "./games/wings-log.js?v=0befefba96";
+import { h } from "./ui.js?v=0befefba96";
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
@@ -11,9 +11,10 @@ function toast(text, ms = 2000) { toastEl.textContent = text; toastEl.classList.
 
 // ---------- Einstellungen ----------
 const KEY = "adventskalender:pinguin-labor";
-const BASE = { grace: DEFAULT_PHYSICS.GRACE, heavy: DEFAULT_PHYSICS.HEAVY, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 90 };
+const BASE = { grace: DEFAULT_PHYSICS.GRACE, glow: DEFAULT_PHYSICS.AFTERGLOW, heavy: DEFAULT_PHYSICS.HEAVY, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 90 };
 const KNOBS = [
   ["grace", "Schonfrist am Anstieg", 0, 60, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange darf man bergauf noch halten, ohne schwer zu werden. Mehr verzeiht spätes Loslassen."],
+  ["glow", "Nachlauf am Abhang", 0, 40, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange bleibt man nach dem Loslassen am Abhang noch schwer. Mehr verzeiht frühes Loslassen."],
   ["heavy", "Wie schwer Halten macht", 1.5, 5, 0.1, (v) => `${v.toFixed(1)}-fach`, "Mehr gibt bergab mehr Schwung und lässt den Sturzflug schneller fallen."],
   ["gravity", "Schwerkraft", 0.08, 0.3, 0.01, (v) => v.toFixed(2), "Weniger macht alles langsamer und die Flüge länger."],
   ["brake", "Bremse nach der Schonfrist", 0, 0.6, 0.02, (v) => v.toFixed(2), "Wie stark es bremst, wenn man bergauf zu lange hält."],
@@ -27,7 +28,7 @@ let settings = { ...BASE };
 try { settings = { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* dann eben die Kalender-Werte */ }
 
 function applySettings() {
-  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace, HEAVY: settings.heavy, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
+  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace, AFTERGLOW: settings.glow, HEAVY: settings.heavy, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
   setValleys(DEFAULT_VALLEYS.map((v) => ({ name: v.name, hills: settings.hills, width: (v.width * settings.size) / 100, height: (v.height * settings.size * settings.steep) / 10000 })));
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* egal */ }
 }
@@ -87,6 +88,7 @@ let frames = 0, fpsAt = performance.now();
 function takeaways(f) {
   const out = [];
   if (f.fps && f.fps < 50) out.push(`Das Gerät schafft nur ${Math.round(f.fps)} Bilder pro Sekunde. Das Spiel ruckelt, genaues Timing ist dann kaum möglich.`);
+  if (f.flutter > 3) out.push(`${f.flutter}× ist der Pinguin nur für ein, zwei Bilder abgehoben und sofort wieder gelandet. Das ist ein Flattern im Spiel, kein Flug.`);
   if (f.cancels) out.push(`${f.cancels}× hat der Browser das Halten abgebrochen, obwohl der Finger noch lag. Das ist ein Fehler im Spiel, nicht bei dir.`);
   if (f.presses < 4) return [...out, "Zu wenige Eingaben für eine Aussage über das Timing."];
   const late = (ms) => (ms > 60 ? `${Math.round(ms)} ms zu spät` : ms < -60 ? `${Math.round(-ms)} ms zu früh` : "fast genau richtig");

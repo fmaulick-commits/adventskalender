@@ -1,4 +1,4 @@
-import { h, statusLine, directionPad } from "../ui.js?v=22ba283dd5";
+import { h, statusLine, directionPad } from "../ui.js?v=6ee34c761e";
 
 // Wichtelsprint: ein Lauf auf drei Spuren, wie man ihn von den bekannten
 // Endlosläufern kennt. Links und rechts wechselt die Spur, hoch springt über

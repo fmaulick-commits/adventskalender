@@ -1,4 +1,4 @@
-import { h, shuffle, statusLine } from "../ui.js?v=22ba283dd5";
+import { h, shuffle, statusLine } from "../ui.js?v=6ee34c761e";
 
 export default function mount(root, ctx) {
   const all = ctx.params.questions || [];

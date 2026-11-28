@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=2f9d14fc48";
+import { h, statusLine } from "../ui.js?v=0befefba96";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -74,29 +74,38 @@ export const valleyAt = (x) => { let i = 0; while (i + 1 < COURSE.starts.length 
 // G: Schwerkraft je Bild. HEAVY: wie viel schwerer Halten macht. DRAG: Reibung. SOFT_LANDING: Anteil des
 // Schwungs quer zum Hang, der bei der Landung erhalten bleibt. GRACE: so viele Bilder (60 pro Sekunde) darf
 // man bergauf halten, ohne schwer zu werden. UPHILL_BRAKE: Bremse je Bild, wenn man danach weiter hält.
+// AFTERGLOW: so viele Bilder bleibt man am Abhang nach dem Loslassen noch schwer (verzeiht frühes Loslassen).
 // Im Kalender gelten die Werte unten; das Pinguin-Labor verstellt PHYSICS zum Ausprobieren.
-export const DEFAULT_PHYSICS = Object.freeze({ G: 0.16, HEAVY: 3.2, DRAG: 0.0032, MIN_SPEED: 2.6, MAX_SPEED: 24, SOFT_LANDING: 0.7, UPHILL_BRAKE: 0.3, GRACE: 26 });
+export const DEFAULT_PHYSICS = Object.freeze({ G: 0.16, HEAVY: 3.2, DRAG: 0.0032, MIN_SPEED: 2.6, MAX_SPEED: 24, SOFT_LANDING: 0.7, UPHILL_BRAKE: 0.3, GRACE: 26, AFTERGLOW: 12 });
 export const PHYSICS = { ...DEFAULT_PHYSICS };
 
 export function stepWings(s, hold, dt) {
-  const { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE } = PHYSICS;
+  const { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE, AFTERGLOW } = PHYSICS;
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
+  // Nachlauf: Wer am Abhang etwas zu früh loslässt, bleibt noch kurz schwer, solange es bergab geht. Der Nachlauf
+  // muss verdient sein: er ist höchstens halb so lang wie das Halten davor, höchstens AFTERGLOW Bilder.
+  // Ein kurzer Tipp bekommt also fast nichts geschenkt, ein gehaltener Abhang verzeiht das frühe Loslassen.
+  if (hold) { s.held = (s.held || 0) + dt; s.glow = Math.min(AFTERGLOW, s.held * 0.5); } else { s.held = 0; s.glow = Math.max(0, (s.glow || 0) - dt); }
   if (s.ground) {
     const [cx, sy] = along(s.x);
     // Schonfrist: Wer am Anstieg etwas zu spät loslässt, wird nicht bestraft. Erst wer länger als GRACE Bilder
     // bergauf hält, ist wirklich schwer. So verzeiht das Spiel ungenaues Timing, aber nicht dauerndes Halten.
     s.up = hold && sy < 0 ? (s.up || 0) + dt : 0;
-    const heavy = hold && (sy >= 0 || s.up > GRACE);
+    const pressing = hold || (s.glow > 0 && sy > 0);
+    const heavy = pressing && (sy >= 0 || s.up > GRACE);
     const g = (heavy ? HEAVY : 1) * G;
+    // Wer hält, drückt den Pinguin an den Hang: er hebt dann nicht ab, auch nicht in der Schonfrist und auch
+    // nicht schnell über eine Kuppe. Sonst höbe er ab, fiele in der Luft schwer sofort zurück und flatterte
+    // Bild für Bild zwischen Boden und Luft (im ersten Protokoll von Hand waren das 30 von 57 „Flügen“).
     let speed = s.vx * cx + s.vy * sy;
     speed += g * sy * dt - DRAG * speed * dt;
     if (heavy && sy < 0) speed -= UPHILL_BRAKE * dt; // wer sich bergauf schwer macht, drückt sich in den Hang und bremst
     speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
     const vx = speed * cx, vy = speed * sy;
-    const nx = s.x + vx * dt, ny = s.y + vy * dt + 0.5 * g * dt * dt;
+    const nx = s.x + vx * dt, ny = s.y + vy * dt + 0.5 * G * dt * dt;
     const gy = TERRAIN.h(nx);
-    if (ny < gy - 0.03) { // der Hang fällt schneller ab als die Wurfbahn: der Pinguin hebt ab
-      Object.assign(s, { ground: false, x: nx, y: ny, vx, vy: vy + g * dt });
+    if (!hold && ny < gy - 0.03) { // losgelassen, und der Hang fällt schneller ab als die Wurfbahn: der Pinguin hebt ab
+      Object.assign(s, { ground: false, x: nx, y: ny, vx, vy: vy + G * dt });
     } else {
       Object.assign(s, { x: nx, y: gy, vx, vy });
     }
