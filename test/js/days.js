@@ -29,7 +29,7 @@ export const DAYS = [
       { q: "Welches Gewürz gibt Lebkuchen seinen typischen Geschmack?", a: ["Kümmel", "Zimt", "Curry", "Dill"], c: 1 },
     ] }, code: "quiz-h2w8-fuenf" },
   { day: 9, game: "sudoku", title: "Mini-Sudoku", intro: "Jede Zeile, jede Spalte und jeder 2×2-Block braucht die Zahlen 1 bis 4. Tippen wechselt die Zahl.", code: "sudoku-m6j4-vier" },
-  { day: 10, game: "flappy", title: "Schornsteinflug", intro: "Der Weihnachtsmann fliegt zwischen den Schornsteinen hindurch. Jedes Tippen lässt ihn flattern, dazwischen sinkt er. Schaffe acht Schornsteine am Stück.", params: { target: 8 }, code: "flocken-b7x5-fangen" },
+  { day: 10, game: "flappy", title: "Schornsteinflug", intro: "Der Weihnachtsmann fliegt mit Schlitten und Rentieren zwischen den Schornsteinen hindurch. Jedes Tippen gibt Auftrieb, dazwischen sinkt der Schlitten. Schaffe acht Schornsteine am Stück.", params: { target: 8 }, code: "flocken-b7x5-fangen" },
   { day: 11, game: "tauschpuzzle", title: "Tauschpuzzle", intro: "Das Bild ist durcheinander. Tipp zwei Teile an, um sie zu tauschen.", code: "tausch-e3g7-bild" },
   { day: 12, game: "tictactoe", title: "Drei gewinnt", intro: "Schlag den Computer. Du bist der Stern und fängst an. Unentschieden zählt nicht.", code: "stern-p8l1-gewinnt" },
   { day: 13, game: "ninja", title: "Plätzchen-Ninja", intro: "Plätzchen und Süßes fliegen durchs Bild. Zerteile 20 davon mit einem Wisch oder einem Tipp. Triffst du die Bombe, geht es von vorn los.", params: { target: 20 }, code: "obst-v6k2-schnitt" },

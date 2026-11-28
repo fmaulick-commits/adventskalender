@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js?v=e20e5ecf6c";
-import { DAYS } from "./days.js?v=e20e5ecf6c";
-import { decryptBytes, freeCode } from "./crypto.js?v=e20e5ecf6c";
-import { h, mulberry32, shuffle, sleep } from "./ui.js?v=e20e5ecf6c";
+import { CONFIG } from "./config.js?v=60da518708";
+import { DAYS } from "./days.js?v=60da518708";
+import { decryptBytes, freeCode } from "./crypto.js?v=60da518708";
+import { h, mulberry32, shuffle, sleep } from "./ui.js?v=60da518708";
 
 // Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
 // darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
@@ -319,7 +319,7 @@ async function gameView(entry, { replay = false } = {}) {
   setHelp(null);
   let mod;
   try {
-    mod = await import(`./games/${entry.game}.js?v=e20e5ecf6c`);
+    mod = await import(`./games/${entry.game}.js?v=60da518708`);
     if (token !== viewToken) return;
   } catch (err) {
     console.error(err);

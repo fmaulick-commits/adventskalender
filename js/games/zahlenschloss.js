@@ -1,4 +1,4 @@
-import { h, answerForm } from "../ui.js?v=e20e5ecf6c";
+import { h, answerForm } from "../ui.js?v=60da518708";
 
 export default function mount(root, ctx) {
   const clues = ctx.params.clues || [];
