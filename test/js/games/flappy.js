@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=bd4b9b1012";
+import { h, statusLine } from "../ui.js?v=e1fd89d9d7";
 
 // Schornsteinflug (nach Art von Flappy Bird): Der Weihnachtsmann fliegt mit Schlitten und
 // zwei Rentieren. Tippen gibt Auftrieb, dazwischen sinkt das Gespann. Ziel ist, durch die

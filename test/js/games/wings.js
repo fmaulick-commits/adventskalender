@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=bd4b9b1012";
+import { h, statusLine } from "../ui.js?v=e1fd89d9d7";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -13,16 +13,16 @@ import { h, statusLine } from "../ui.js?v=bd4b9b1012";
 // geht, am Boden wie im Flug, und wer irgendwo landet, trifft meist einen Abhang und nicht den Gegenhang.
 // Mit gleich langen Hängen (so war es zuerst gebaut) ging knapp die Hälfte aller Landungen in den Gegenhang.
 //
-// Die Hügel wachsen Hügel für Hügel, über die ganze Strecke auf gut das Doppelte. Mit ihnen wächst der Schwung,
+// Die Hügel wachsen Hügel für Hügel, über die ganze Strecke auf knapp das Dreifache; ihre Höhe ist 15 % der Breite. Mit ihnen wächst der Schwung,
 // den ein Abhang hergibt: wer das Fenster trifft, wird immer schneller und fliegt immer weiter und höher,
 // und die Flugbahn bleibt dabei im selben Verhältnis zum Hügel, landet also weiter auf dem Abhang.
 // Breite ist der Abstand von Kuppe zu Kuppe, down der Anteil davon, den der Abhang einnimmt.
 export const DEFAULT_VALLEYS = Object.freeze([
-  { name: "Erstes Tal", hills: 14, width: 574, height: 67, down: 0.72 },
-  { name: "Zweites Tal", hills: 14, width: 680, height: 80, down: 0.72 },
-  { name: "Drittes Tal", hills: 14, width: 805, height: 94, down: 0.72 },
-  { name: "Viertes Tal", hills: 14, width: 953, height: 112, down: 0.72 },
-  { name: "Letztes Tal", hills: 14, width: 1129, height: 132, down: 0.72 },
+  { name: "Erstes Tal", hills: 14, width: 660, height: 99, down: 0.72 },
+  { name: "Zweites Tal", hills: 14, width: 811, height: 122, down: 0.72 },
+  { name: "Drittes Tal", hills: 14, width: 996, height: 149, down: 0.72 },
+  { name: "Viertes Tal", hills: 14, width: 1224, height: 184, down: 0.72 },
+  { name: "Letztes Tal", hills: 14, width: 1504, height: 226, down: 0.72 },
 ].map((v) => Object.freeze(v)));
 // Im Kalender gilt immer die Strecke oben. Das Pinguin-Labor und die Auswertung fremder Protokolle
 // stellen mit setValleys eine andere ein; wer VALLEYS und COURSE importiert, sieht dann die neue.
@@ -255,11 +255,11 @@ export default function mount(root, ctx) {
     tilt += (want - tilt) * Math.min(1, 0.22 * dt);
     // Das Bild zoomt mit dem Tempo heraus, aber langsamer, als das Tempo wächst: so zieht die Landschaft bei
     // höherem Tempo auch im Bild schneller vorbei. Maßgeblich ist das Tempo der letzten Sekunden (pace), nicht
-    // das Auf und Ab innerhalb eines Hügels, sonst pumpte der Zoom. Mindestens zwei Drittel des nächsten Hügels
+    // das Auf und Ab innerhalb eines Hügels, sonst pumpte der Zoom. Mindestens die Hälfte des nächsten Hügels
     // bleiben voraus zu sehen. In der Luft etwas weiter, und mit der Flughöhe so weit, dass Pinguin und Boden im Bild bleiben.
     pace += (Math.hypot(s.vx, s.vy) - pace) * Math.min(1, 0.012 * dt);
     const local = TERRAIN.width(s.x);
-    const ahead = Math.min(0.62 * (10 / Math.max(7, pace)) ** 0.6, (W - PX) / (0.66 * local));
+    const ahead = Math.min(0.62 * (10 / Math.max(7, pace)) ** 0.6, (W - PX) / (0.5 * local));
     const wantZoom = Math.max(0.16, Math.min(s.ground ? ahead : ahead * 0.85, 0.7, (H - 50) / (FLOOR - s.y + 64)));
     zoom += (wantZoom - zoom) * Math.min(1, 0.05 * dt);
     for (const p of snow) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.2 * dt; p.life -= 0.035 * dt; }

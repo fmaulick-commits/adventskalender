@@ -1,6 +1,6 @@
 // Auswertung eines Protokolls der Pinguinrutsche. Läuft im Browser (Pinguin-Labor) und in Node
 // (tools/pinguin-log.mjs, tools/pinguin-test.mjs) gleich.
-import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=bd4b9b1012";
+import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=e1fd89d9d7";
 
 /** Liest den kopierten Text: gepackt („PINGU1:…“) oder reines JSON. Gibt die Liste der Runden zurück. */
 export async function parseLog(text) {

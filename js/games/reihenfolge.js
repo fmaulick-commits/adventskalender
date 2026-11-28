@@ -1,4 +1,4 @@
-import { h, shuffle, statusLine, sleep } from "../ui.js?v=0c46e65f49";
+import { h, shuffle, statusLine, sleep } from "../ui.js?v=f382eb0d46";
 
 const POOL = ["🎄", "⭐", "🎁", "🕯️", "⛄", "🔔", "🦌", "🍪"];
 
