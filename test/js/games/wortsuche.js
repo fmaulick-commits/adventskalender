@@ -1,4 +1,4 @@
-import { h, statusLine, shuffle, pick } from "../ui.js?v=0befefba96";
+import { h, statusLine, shuffle, pick } from "../ui.js?v=fb4a6e4768";
 
 const LETTERS = "ABCDEFGHIJKLMNOPRSTUVWZ";
 const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [-1, 1]];

@@ -1,4 +1,4 @@
-import { h, svg, statusLine, shuffle } from "../ui.js?v=6ee34c761e";
+import { h, svg, statusLine, shuffle } from "../ui.js?v=9a4d9146a6";
 
 // Eine Szene, gezeichnet mit Schaltern. Rechts werden fünf davon umgelegt.
 function scene(opts, onHit) {

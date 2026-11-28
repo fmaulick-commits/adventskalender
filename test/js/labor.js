@@ -1,8 +1,8 @@
 // Pinguin-Labor: die Pinguinrutsche (Türchen 22) als eigene Seite zum Spielen, Messen und Verstellen.
 // Nach jeder Runde steht die Auswertung samt Streckenbild da; die Regler ändern Physik und Strecke nur hier.
-import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=0befefba96";
-import { analyse, parseLog } from "./games/wings-log.js?v=0befefba96";
-import { h } from "./ui.js?v=0befefba96";
+import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=fb4a6e4768";
+import { analyse, parseLog } from "./games/wings-log.js?v=fb4a6e4768";
+import { h } from "./ui.js?v=fb4a6e4768";
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
@@ -10,25 +10,27 @@ let toastTimer = 0;
 function toast(text, ms = 2000) { toastEl.textContent = text; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms); }
 
 // ---------- Einstellungen ----------
-const KEY = "adventskalender:pinguin-labor";
-const BASE = { grace: DEFAULT_PHYSICS.GRACE, glow: DEFAULT_PHYSICS.AFTERGLOW, heavy: DEFAULT_PHYSICS.HEAVY, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 90 };
+const KEY = "adventskalender:pinguin-labor:2"; // die 2: mit der neuen Abstimmung gelten früher gespeicherte Regler nicht mehr
+const BASE = { grace: DEFAULT_PHYSICS.GRACE, glow: DEFAULT_PHYSICS.AFTERGLOW, dive: DEFAULT_PHYSICS.DIVE, heavy: DEFAULT_PHYSICS.HEAVY, drag: DEFAULT_PHYSICS.DRAG * 10000, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 110 };
 const KNOBS = [
   ["grace", "Schonfrist am Anstieg", 0, 60, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange darf man bergauf noch halten, ohne schwer zu werden. Mehr verzeiht spätes Loslassen."],
   ["glow", "Nachlauf am Abhang", 0, 40, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange bleibt man nach dem Loslassen am Abhang noch schwer. Mehr verzeiht frühes Loslassen."],
-  ["heavy", "Wie schwer Halten macht", 1.5, 5, 0.1, (v) => `${v.toFixed(1)}-fach`, "Mehr gibt bergab mehr Schwung und lässt den Sturzflug schneller fallen."],
+  ["dive", "Sturzflug (Halten in der Luft)", 2, 14, 0.2, (v) => `${v.toFixed(1)}-fach`, "Wie schnell er beim Drücken herunterkommt. Mehr lässt ihn genauer auf einem Abhang landen und bringt mehr Tempo."],
+  ["heavy", "Schwer am Boden (Halten am Hang)", 1.5, 8, 0.1, (v) => `${v.toFixed(1)}-fach`, "Mehr gibt bergab mehr Schwung."],
+  ["drag", "Reibung", 0, 100, 2, (v) => String(v), "Weniger lässt das Tempo von Hügel zu Hügel wachsen, mehr hält es im Zaum."],
   ["gravity", "Schwerkraft", 0.08, 0.3, 0.01, (v) => v.toFixed(2), "Weniger macht alles langsamer und die Flüge länger."],
   ["brake", "Bremse nach der Schonfrist", 0, 0.6, 0.02, (v) => v.toFixed(2), "Wie stark es bremst, wenn man bergauf zu lange hält."],
   ["soft", "Weiche Landung", 0, 100, 5, (v) => `${v} %`, "So viel vom Schwung quer zum Hang bleibt bei der Landung erhalten."],
-  ["size", "Hügelgröße", 60, 200, 5, (v) => `${v} %`, "Breite und Höhe zusammen: größere Hügel geben mehr Zeit zum Halten und Loslassen."],
+  ["size", "Hügelgröße", 60, 240, 5, (v) => `${v} %`, "Breite und Höhe zusammen: größere Hügel geben mehr Zeit zum Halten und Loslassen."],
   ["steep", "Steilheit", 60, 140, 5, (v) => `${v} %`, "Nur die Höhe: steilere Hänge geben mehr Schwung, verlangen aber genaueres Timing."],
-  ["hills", "Hügel je Tal", 3, 10, 1, (v) => String(v), "Länge der Strecke."],
+  ["hills", "Hügel je Tal", 3, 20, 1, (v) => String(v), "Länge der Strecke."],
   ["seconds", "Zeit bis es dunkel wird", 40, 180, 5, (v) => `${v} s`, ""],
 ];
 let settings = { ...BASE };
 try { settings = { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* dann eben die Kalender-Werte */ }
 
 function applySettings() {
-  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace, AFTERGLOW: settings.glow, HEAVY: settings.heavy, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
+  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace, AFTERGLOW: settings.glow, HEAVY: settings.heavy, DIVE: settings.dive, DRAG: settings.drag / 10000, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
   setValleys(DEFAULT_VALLEYS.map((v) => ({ name: v.name, hills: settings.hills, width: (v.width * settings.size) / 100, height: (v.height * settings.size * settings.steep) / 10000 })));
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* egal */ }
 }
