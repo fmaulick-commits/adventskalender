@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js?v=d8bb355f57";
-import { DAYS } from "./days.js?v=d8bb355f57";
-import { decryptBytes, freeCode } from "./crypto.js?v=d8bb355f57";
-import { h, mulberry32, shuffle, sleep } from "./ui.js?v=d8bb355f57";
+import { CONFIG } from "./config.js?v=22ba283dd5";
+import { DAYS } from "./days.js?v=22ba283dd5";
+import { decryptBytes, freeCode } from "./crypto.js?v=22ba283dd5";
+import { h, mulberry32, shuffle, sleep } from "./ui.js?v=22ba283dd5";
 
 // Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
 // darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
@@ -319,7 +319,7 @@ async function gameView(entry, { replay = false } = {}) {
   setHelp(null);
   let mod;
   try {
-    mod = await import(`./games/${entry.game}.js?v=d8bb355f57`);
+    mod = await import(`./games/${entry.game}.js?v=22ba283dd5`);
     if (token !== viewToken) return;
   } catch (err) {
     console.error(err);
@@ -504,7 +504,7 @@ async function main() {
       try { localStorage.removeItem(STORAGE_KEY); } catch { /* egal */ }
       location.reload();
     } }, "Test zurücksetzen: alle Türchen wieder schließen");
-    document.querySelector(".site-foot").append(h("p", {}, reset));
+    document.querySelector(".site-foot").append(h("p", {}, reset), h("p", {}, h("a", { href: "pinguin.html", id: "labLink", style: { color: "var(--gold-2)" } }, "🐧 Pinguin-Labor: Türchen 22 allein spielen, messen und verstellen")));
   }
   startSnow();
   try {

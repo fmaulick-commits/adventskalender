@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=d8bb355f57";
+import { h, statusLine } from "../ui.js?v=22ba283dd5";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -13,13 +13,16 @@ import { h, statusLine } from "../ui.js?v=d8bb355f57";
 // für weite, hohe Flüge. Breite (Kuppe zu Kuppe) und Höhe wachsen gemeinsam, die Hänge bleiben gleich steil.
 // Innerhalb eines Tals sind die Hügel fast gleich groß: nur so findet man einen Rhythmus. Schon die kleinsten
 // sind so breit, dass für Halten und Loslassen je gut eine halbe Sekunde bleibt.
-export const VALLEYS = [
+export const DEFAULT_VALLEYS = Object.freeze([
   { name: "Erstes Tal", hills: 7, width: 560, height: 118 },
   { name: "Zweites Tal", hills: 7, width: 720, height: 152 },
   { name: "Drittes Tal", hills: 7, width: 920, height: 196 },
   { name: "Viertes Tal", hills: 7, width: 1150, height: 246 },
   { name: "Letztes Tal", hills: 7, width: 1400, height: 300 },
-];
+].map((v) => Object.freeze(v)));
+// Im Kalender gilt immer die Strecke oben. Das Pinguin-Labor und die Auswertung fremder Protokolle
+// stellen mit setValleys eine andere ein; wer VALLEYS und COURSE importiert, sieht dann die neue.
+export let VALLEYS = DEFAULT_VALLEYS;
 const SIZES = [1, 0.92, 1.06, 0.95, 1.1, 0.9, 1.04, 0.96, 1.08]; // leichte Abwechslung, ohne den Rhythmus zu brechen
 const DIPS = [0, 14, -10, 22, -6, 16, -18, 8, 0]; // wie tief die Senke vor dem Hügel liegt
 
@@ -43,7 +46,12 @@ function buildCourse() {
   for (let i = 0; i < 4; i++) hill(last.width, last.height); // Auslauf hinter dem Ziel
   return { points, starts, end };
 }
-export const COURSE = buildCourse();
+export let COURSE = buildCourse();
+/** Stellt eine andere Strecke ein: eine Liste von Tälern mit hills, width, height (und optional name). */
+export function setValleys(list) {
+  VALLEYS = list.map((v, i) => ({ name: v.name || `Tal ${i + 1}`, hills: Math.max(1, Math.round(v.hills)), width: Number(v.width), height: Number(v.height) }));
+  COURSE = buildCourse();
+}
 
 function segment(x) {
   const p = COURSE.points;
@@ -62,9 +70,16 @@ export const TERRAIN = {
 /** In welchem Tal liegt x? 0 bis VALLEYS.length - 1. */
 export const valleyAt = (x) => { let i = 0; while (i + 1 < COURSE.starts.length && x >= COURSE.starts[i + 1]) i++; return i; };
 
-const G = 0.16, HEAVY = 3.2, DRAG = 0.0032, MIN_SPEED = 2.6, MAX_SPEED = 24, SOFT_LANDING = 0.7, UPHILL_BRAKE = 0.3, GRACE = 26;
+// ---------- Die Physik ----------
+// G: Schwerkraft je Bild. HEAVY: wie viel schwerer Halten macht. DRAG: Reibung. SOFT_LANDING: Anteil des
+// Schwungs quer zum Hang, der bei der Landung erhalten bleibt. GRACE: so viele Bilder (60 pro Sekunde) darf
+// man bergauf halten, ohne schwer zu werden. UPHILL_BRAKE: Bremse je Bild, wenn man danach weiter hält.
+// Im Kalender gelten die Werte unten; das Pinguin-Labor verstellt PHYSICS zum Ausprobieren.
+export const DEFAULT_PHYSICS = Object.freeze({ G: 0.16, HEAVY: 3.2, DRAG: 0.0032, MIN_SPEED: 2.6, MAX_SPEED: 24, SOFT_LANDING: 0.7, UPHILL_BRAKE: 0.3, GRACE: 26 });
+export const PHYSICS = { ...DEFAULT_PHYSICS };
 
 export function stepWings(s, hold, dt) {
+  const { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE } = PHYSICS;
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
   if (s.ground) {
     const [cx, sy] = along(s.x);
@@ -110,11 +125,10 @@ export const newWings = () => ({ x: 40, y: TERRAIN.h(40), vx: 2, vy: 0, ground: 
 // Die letzten Runden liegen im Speicher dieses Geräts; verschickt wird nichts, man kopiert oder teilt sie selbst.
 // Auswerten: node tools/pinguin-log.mjs <Datei>
 const LOG_KEY = "adventskalender:pinguin-protokoll", LOG_RUNS = 3;
-export const PHYSICS = { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE };
-function storedRuns() { try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch { return []; } }
+export function storedRuns() { try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch { return []; } }
 function storeRun(run) { try { localStorage.setItem(LOG_KEY, JSON.stringify([...storedRuns(), run].slice(-LOG_RUNS))); } catch { /* voller oder gesperrter Speicher: dann eben ohne */ } }
 /** Das Protokoll als Text zum Kopieren: gepackt, wenn der Browser das kann, sonst als JSON. */
-async function logText(runs) {
+export async function logText(runs) {
   const json = JSON.stringify({ format: "pinguin-protokoll", v: 1, runs });
   if (typeof CompressionStream !== "function") return json;
   try {
@@ -144,7 +158,7 @@ export default function mount(root, ctx) {
     const box = canvas.getBoundingClientRect();
     rec = { t0: 0, ended: false, sampled: -1e9, data: {
       when: new Date().toISOString(), ua: navigator.userAgent, screen: [innerWidth, innerHeight, r1(devicePixelRatio || 1)], canvas: [Math.round(box.width), Math.round(box.height)],
-      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height]), physics: PHYSICS,
+      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height]), physics: { ...PHYSICS },
       inputs: [], samples: [], events: [], frames: { n: 0, sum: 0, max: 0, over34: 0, over50: 0 }, end: null,
     } };
   }
@@ -160,6 +174,7 @@ export default function mount(root, ctx) {
     rec.ended = true;
     rec.data.end = { result, t: clock(), x: Math.round(s.x), left: r1(left) };
     storeRun(rec.data);
+    ctx.onRun?.(rec.data); // das Pinguin-Labor wertet die Runde sofort aus
   };
 
   const meters = (px) => Math.round(px / 10);
@@ -181,7 +196,7 @@ export default function mount(root, ctx) {
       const f = rec.data.frames; f.n++; f.sum += raw; f.max = Math.max(f.max, Math.round(raw)); if (raw > 34) f.over34++; if (raw > 50) f.over50++;
       if (wasGround && !s.ground) logEvent("ab", Math.round(s.x), r1(speedBefore), Math.round(TERRAIN.d(s.x) * 100));
       if (!wasGround && s.ground) logEvent("land", Math.round(s.x), r1(speedBefore), r1(Math.hypot(s.vx, s.vy)), Math.round(TERRAIN.d(s.x) * 100), hold ? 1 : 0);
-      if (upBefore <= GRACE && (s.up || 0) > GRACE) logEvent("schwer", Math.round(s.x), r1(Math.hypot(s.vx, s.vy)));
+      if (upBefore <= PHYSICS.GRACE && (s.up || 0) > PHYSICS.GRACE) logEvent("schwer", Math.round(s.x), r1(Math.hypot(s.vx, s.vy)));
       if (rec.t0 && clock() - rec.sampled >= 200) { rec.sampled = clock(); rec.data.samples.push([rec.sampled, Math.round(s.x), Math.round(s.y), r1(s.vx), r1(s.vy), s.ground ? 1 : 0, hold ? 1 : 0]); }
       if (s.ground && !wasGround) puff(9, 2.4); // Landung staubt
       else if (s.ground && Math.hypot(s.vx, s.vy) > 5 && Math.random() < 0.5) puff(1, 1.2);
@@ -356,7 +371,7 @@ export default function mount(root, ctx) {
   prepareLog();
 
   // Für den automatischen Spieltest.
-  root.__wings = { get state() { return s; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
+  root.__wings = { get state() { return s; }, get hold() { return hold; }, get started() { return started; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
 
   start();
   root.append(...[h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn), logRow, logRow ? logBox : null].filter(Boolean));
