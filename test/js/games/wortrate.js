@@ -1,4 +1,4 @@
-import { h, statusLine, pick } from "../ui.js?v=4912b2f7db";
+import { h, statusLine, pick } from "../ui.js?v=8a683b3f86";
 
 // Wortrate (nach Art von Wordle): ein Wort mit fünf Buchstaben, sechs Versuche.
 // Grün: richtiger Buchstabe am richtigen Platz. Gelb: kommt vor, aber woanders.

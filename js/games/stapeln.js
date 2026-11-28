@@ -1,4 +1,4 @@
-import { h, statusLine, directionPad } from "../ui.js?v=60da518708";
+import { h, statusLine, directionPad } from "../ui.js?v=52f1cdc75e";
 
 // Geschenke stapeln (nach Art von Tetris): fallende Teile so legen, dass Reihen
 // voll werden. Volle Reihen verschwinden. Ziel ist eine feste Zahl von Reihen.

@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=60da518708";
+import { h, statusLine } from "../ui.js?v=52f1cdc75e";
 
 export default function mount(root, ctx) {
   const N = ctx.params.size || 7, M = ctx.params.mines || 7;

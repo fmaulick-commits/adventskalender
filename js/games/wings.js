@@ -1,9 +1,10 @@
-import { h, statusLine } from "../ui.js?v=60da518708";
+import { h, statusLine } from "../ui.js?v=52f1cdc75e";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
-// Wer vor dem Anstieg loslässt, hebt an der Kuppe ab und fliegt flügelschlagend
-// weiter; in der Luft legt Halten die Flügel an, und er stürzt nach unten.
+// Wer vor dem Anstieg loslässt, hebt an der Kuppe ab. In der Luft gibt es keinen Auftrieb:
+// der Pinguin fliegt eine Wurfbahn, so weit ihn sein Schwung trägt. Halten legt die Flügel an,
+// macht ihn auch in der Luft schwer und lässt ihn nach unten stürzen.
 // Die Physik steht als reine Funktion hier, damit sie sich ohne Browser prüfen lässt.
 
 // ---------- Die Strecke ----------
@@ -59,7 +60,7 @@ export const TERRAIN = {
 /** In welchem Tal liegt x? 0 bis VALLEYS.length - 1. */
 export const valleyAt = (x) => { let i = 0; while (i + 1 < COURSE.starts.length && x >= COURSE.starts[i + 1]) i++; return i; };
 
-const G = 0.16, HEAVY = 3.2, GLIDE = 0.5, DRAG = 0.0032, MIN_SPEED = 2.6, MAX_SPEED = 24, SOFT_LANDING = 0.5, UPHILL_BRAKE = 0.07;
+const G = 0.16, HEAVY = 3.2, DRAG = 0.0032, MIN_SPEED = 2.6, MAX_SPEED = 24, SOFT_LANDING = 0.5, UPHILL_BRAKE = 0.07;
 
 export function stepWings(s, hold, dt) {
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
@@ -79,8 +80,8 @@ export function stepWings(s, hold, dt) {
       Object.assign(s, { x: nx, y: gy, vx, vy });
     }
   } else {
-    // In der Luft schlägt er mit den Flügeln und sinkt nur langsam. Halten legt sie an: Sturzflug.
-    const g = (hold ? HEAVY : GLIDE) * G;
+    // In der Luft wirkt nur die Schwerkraft, dieselbe wie am Boden: kein Auftrieb, kein Schub. Halten macht schwer: Sturzflug.
+    const g = (hold ? HEAVY : 1) * G;
     s.vy += g * dt;
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -141,8 +142,8 @@ export default function mount(root, ctx) {
     if (snow.length > 60) snow.splice(0, snow.length - 60);
   }
   function animate(dt) {
-    const flying = !s.ground && !hold;
-    flapPhase += dt * (flying ? 0.42 : 0.07); // in der Luft schlägt er kräftig, sonst wippen die Flügel nur
+    const rising = !s.ground && !hold && s.vy < 0;
+    flapPhase += dt * (rising ? 0.42 : 0.07); // im Steigflug flattert er, sonst wippen die Flügel nur
     const want = s.ground ? Math.atan(TERRAIN.d(s.x)) : Math.atan2(s.vy, s.vx) * 0.85 + (hold ? 0.35 : -0.12);
     tilt += (want - tilt) * Math.min(1, 0.22 * dt);
     // Das Bild zeigt immer gut eine Sekunde Strecke voraus: je schneller er ist, desto weiter zoomt es heraus,
@@ -163,7 +164,9 @@ export default function mount(root, ctx) {
     const flying = !s.ground && !hold;
     const tucked = hold && started;
     const beat = Math.sin(flapPhase);
-    const wingAngle = tucked ? -0.3 : flying ? 0.25 + 1.0 * beat : 0.1 + 0.12 * beat;
+    // Im Steigen flattert er (das trägt ihn nicht, es sieht nur so aus), im Sinken hält er die Flügel ausgebreitet still.
+    const rising = flying && s.vy < 0;
+    const wingAngle = tucked ? -0.3 : rising ? 0.25 + 1.0 * beat : flying ? 0.75 + 0.05 * beat : 0.1 + 0.12 * beat;
     const wing = (angle, colour, length) => {
       g.save(); g.translate(3, -15); g.rotate(angle); g.fillStyle = colour; oval(-length * 0.8, 0, length, 4.2); g.restore();
     };
@@ -171,8 +174,7 @@ export default function mount(root, ctx) {
     g.translate(s.x, s.y);
     g.scale(sprite(), sprite());
     g.rotate(tilt);
-    if (flying) g.translate(0, -1.5 * beat); // jeder Flügelschlag hebt ihn ein wenig
-    wing(tucked ? -0.3 : flying ? 0.25 - 1.0 * beat : wingAngle, "#1b1530", flying ? 13 : 10); // der hintere Flügel schlägt gegenläufig
+    wing(tucked ? -0.3 : rising ? 0.25 - 1.0 * beat : flying ? 0.55 : wingAngle, "#1b1530", flying ? 13 : 10); // der hintere Flügel schlägt gegenläufig
     g.fillStyle = "#f6a13c"; // Füße, im Flug nach hinten gestreckt
     oval(-16, s.ground ? -4 : -8, 5, 2.4, s.ground ? 0.25 : -0.15);
     g.fillStyle = "#2b2340"; oval(0, -10, 16, 10.5); // Körper
