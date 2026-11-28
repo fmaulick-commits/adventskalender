@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=9a4d9146a6";
+import { h, statusLine } from "../ui.js?v=0c46e65f49";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -8,18 +8,21 @@ import { h, statusLine } from "../ui.js?v=9a4d9146a6";
 // Die Physik steht als reine Funktion hier, damit sie sich ohne Browser prüfen lässt.
 
 // ---------- Die Strecke ----------
-// Fünf Täler mit je vierzehn Hügeln. Die Hügel wachsen von Tal zu Tal nur leicht (jeweils acht Prozent), das
-// Tempo des Pinguins aber deutlich: so trägt ein Flug anfangs gerade über die eigene Kuppe und später über
-// zwei, drei Hügel hinweg. Wüchsen die Hügel so schnell wie das Tempo (so war es zuerst gebaut), reichte jeder
-// Flug in jedem Tal gleich weit, nämlich etwa 0,7 Hügelbreiten: von einem Anstieg genau in den nächsten.
-// Innerhalb eines Tals sind die Hügel fast gleich groß, damit sich ein Rhythmus findet.
-// Breite ist der Abstand von Kuppe zu Kuppe; die Höhe ist rund ein Sechstel davon.
+// Die Hügel sind Sprungschanzen: ein langer Abhang (72 % der Breite), dann ein kurzer, steiler Anstieg, der den
+// Pinguin in die Luft wirft. Das macht das Zeitfenster breit. Drücken ist richtig, sobald es unter ihm bergab
+// geht, am Boden wie im Flug, und wer irgendwo landet, trifft meist einen Abhang und nicht den Gegenhang.
+// Mit gleich langen Hängen (so war es zuerst gebaut) ging knapp die Hälfte aller Landungen in den Gegenhang.
+//
+// Die Hügel wachsen Hügel für Hügel, über die ganze Strecke auf gut das Doppelte. Mit ihnen wächst der Schwung,
+// den ein Abhang hergibt: wer das Fenster trifft, wird immer schneller und fliegt immer weiter und höher,
+// und die Flugbahn bleibt dabei im selben Verhältnis zum Hügel, landet also weiter auf dem Abhang.
+// Breite ist der Abstand von Kuppe zu Kuppe, down der Anteil davon, den der Abhang einnimmt.
 export const DEFAULT_VALLEYS = Object.freeze([
-  { name: "Erstes Tal", hills: 14, width: 578, height: 91 },
-  { name: "Zweites Tal", hills: 14, width: 624, height: 98 },
-  { name: "Drittes Tal", hills: 14, width: 674, height: 106 },
-  { name: "Viertes Tal", hills: 14, width: 728, height: 114 },
-  { name: "Letztes Tal", hills: 14, width: 786, height: 123 },
+  { name: "Erstes Tal", hills: 14, width: 574, height: 67, down: 0.72 },
+  { name: "Zweites Tal", hills: 14, width: 680, height: 80, down: 0.72 },
+  { name: "Drittes Tal", hills: 14, width: 805, height: 94, down: 0.72 },
+  { name: "Viertes Tal", hills: 14, width: 953, height: 112, down: 0.72 },
+  { name: "Letztes Tal", hills: 14, width: 1129, height: 132, down: 0.72 },
 ].map((v) => Object.freeze(v)));
 // Im Kalender gilt immer die Strecke oben. Das Pinguin-Labor und die Auswertung fremder Protokolle
 // stellen mit setValleys eine andere ein; wer VALLEYS und COURSE importiert, sieht dann die neue.
@@ -32,25 +35,27 @@ function buildCourse() {
   const points = [{ x: -90, y: -80 }]; // Startkuppe: es geht gleich bergab
   const starts = [];
   let x = -90, n = 0;
-  const hill = (width, height) => {
-    points.push({ x: x + width * 0.5, y: DIPS[n % DIPS.length] });
+  const hill = (width, height, down = 0.5) => { // down: Anteil der Breite, den der Abhang einnimmt; der Rest ist der Anstieg
+    points.push({ x: x + width * down, y: DIPS[n % DIPS.length] });
     x += width;
     points.push({ x, y: -height });
     n++;
   };
-  for (const v of VALLEYS) {
+  VALLEYS.forEach((v, k) => {
     starts.push(x);
-    for (let i = 0; i < v.hills; i++) { const f = SIZES[i % SIZES.length]; hill(v.width * f, v.height * f); }
-  }
+    // Innerhalb eines Tals wachsen die Hügel gleichmäßig auf die Größe des nächsten zu: kein Sprung an der Talgrenze.
+    const next = VALLEYS[k + 1] || { width: v.width * (v.width / (VALLEYS[k - 1]?.width || v.width)), height: v.height * (v.height / (VALLEYS[k - 1]?.height || v.height)) };
+    for (let i = 0; i < v.hills; i++) { const f = SIZES[i % SIZES.length], t = i / v.hills; hill((v.width + (next.width - v.width) * t) * f, (v.height + (next.height - v.height) * t) * f, v.down); }
+  });
   const end = x - 60; // das Ziel steht kurz vor der letzten Kuppe
   const last = VALLEYS[VALLEYS.length - 1];
-  for (let i = 0; i < 4; i++) hill(last.width, last.height); // Auslauf hinter dem Ziel
+  for (let i = 0; i < 4; i++) hill(last.width, last.height, last.down); // Auslauf hinter dem Ziel
   return { points, starts, end };
 }
 export let COURSE = buildCourse();
 /** Stellt eine andere Strecke ein: eine Liste von Tälern mit hills, width, height (und optional name). */
 export function setValleys(list) {
-  VALLEYS = list.map((v, i) => ({ name: v.name || `Tal ${i + 1}`, hills: Math.max(1, Math.round(v.hills)), width: Number(v.width), height: Number(v.height) }));
+  VALLEYS = list.map((v, i) => ({ name: v.name || `Tal ${i + 1}`, hills: Math.max(1, Math.round(v.hills)), width: Number(v.width), height: Number(v.height), down: Number(v.down) || 0.5 }));
   COURSE = buildCourse();
 }
 
@@ -65,6 +70,10 @@ function segment(x) {
 export const TERRAIN = {
   /** Höhe des Schnees bei x. y wächst nach unten: Senken liegen um 0, Kuppen im Negativen. */
   h: (x) => { const [a, b] = segment(x); if (a === b) return a.y; return a.y + (b.y - a.y) * (1 - Math.cos((Math.PI * (x - a.x)) / (b.x - a.x))) / 2; },
+  /** Wie weit der Anstieg bei x schon geschafft ist: 0 in der Senke, 1 an der Kuppe (auf einem Abhang 0). */
+  climbed: (x) => { const [a, b] = segment(x); return a === b || b.y > a.y ? 0 : (x - a.x) / (b.x - a.x); },
+  /** Breite des Hügels bei x, von Kuppe zu Kuppe. */
+  width: (x) => { const p = COURSE.points; let i = 2; while (i + 2 < p.length && p[i].x <= x) i += 2; return p[i].x - p[i - 2].x; },
   /** Steigung, positiv = bergab. */
   d: (x) => { const [a, b] = segment(x); if (a === b) return 0; return ((b.y - a.y) * Math.PI * Math.sin((Math.PI * (x - a.x)) / (b.x - a.x))) / (2 * (b.x - a.x)); },
 };
@@ -73,19 +82,23 @@ export const valleyAt = (x) => { let i = 0; while (i + 1 < COURSE.starts.length 
 
 // ---------- Die Physik ----------
 // G: Schwerkraft je Bild. HEAVY: wie viel schwerer Halten am Boden macht. DIVE: wie viel schwerer es in der
-// Luft macht, der Sturzflug. Er ist mit Absicht viel kräftiger: Wer über einer Kuppe drückt, soll auf dem
-// Abhang dahinter landen und nicht erst im Gegenhang, und aus der Fallhöhe kommt das Tempo für weite Flüge.
-// DRAG: Reibung. SOFT_LANDING: Anteil des Schwungs quer zum Hang, der bei der Landung erhalten bleibt; er ist
-// klein, damit eine Landung auf dem Abhang (Schwung längs des Hangs) sich lohnt und eine im Gegenhang bremst.
-// GRACE: so viele Bilder (60 pro Sekunde) darf
-// man bergauf halten, ohne schwer zu werden. UPHILL_BRAKE: Bremse je Bild, wenn man danach weiter hält.
+// Luft macht, der Sturzflug: wer über der Kuppe drückt, kommt früh auf den Abhang herunter und nimmt die
+// Fallhöhe als Tempo mit. Früh drücken lohnt sich also, spät drücken kostet nur Schwung, nicht die Runde.
+// DRAG: Reibung; sie ist klein, damit das Tempo über viele Hügel wächst statt nach wenigen am Anschlag zu sein.
+// SOFT_LANDING: Anteil des Schwungs quer zum Hang, der bei der Landung erhalten bleibt.
+// Am Anstieg soll man loslassen. Zwei Ungenauigkeiten verzeiht das Spiel, weil der Anstieg kurz ist:
+// GRACE: wer zu spät loslässt, darf über diesen unteren Anteil des Anstiegs (0 bis 1) noch halten.
+// EARLY: wer zu früh für den nächsten Abhang drückt, darf das ab diesem Anteil des Anstiegs, also kurz vor der Kuppe.
+// Dazwischen, und für jeden, der vom Abhang her durchhält, macht Halten bergauf schwer und bremst zusätzlich
+// (UPHILL_BRAKE je Bild). Die Anteile sind keine Zeiten, weil die Anstiege mit den Hügeln wachsen: eine feste
+// Schonzeit deckte kleine Anstiege ganz ab, und dauerndes Halten wäre die schnellste Spielweise gewesen.
 // AFTERGLOW: so viele Bilder bleibt man am Abhang nach dem Loslassen noch schwer (verzeiht frühes Loslassen).
 // Im Kalender gelten die Werte unten; das Pinguin-Labor verstellt PHYSICS zum Ausprobieren.
-export const DEFAULT_PHYSICS = Object.freeze({ G: 0.152, HEAVY: 3.7, DIVE: 8.6, DRAG: 0.0048, MIN_SPEED: 2.6, MAX_SPEED: 28, SOFT_LANDING: 0.45, UPHILL_BRAKE: 0.3, GRACE: 26, AFTERGLOW: 12 });
+export const DEFAULT_PHYSICS = Object.freeze({ G: 0.219, HEAVY: 3, DIVE: 6, DRAG: 0.002, MIN_SPEED: 2.6, MAX_SPEED: 34, SOFT_LANDING: 0.55, UPHILL_BRAKE: 0.2, GRACE: 0.59, EARLY: 0.51, AFTERGLOW: 12 });
 export const PHYSICS = { ...DEFAULT_PHYSICS };
 
 export function stepWings(s, hold, dt) {
-  const { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE, AFTERGLOW, DIVE } = PHYSICS;
+  const { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE, EARLY, AFTERGLOW, DIVE } = PHYSICS;
   const along = (x) => { const th = Math.atan(TERRAIN.d(x)); return [Math.cos(th), Math.sin(th)]; };
   // Nachlauf: Wer am Abhang etwas zu früh loslässt, bleibt noch kurz schwer, solange es bergab geht. Der Nachlauf
   // muss verdient sein: er ist höchstens halb so lang wie das Halten davor, höchstens AFTERGLOW Bilder.
@@ -93,11 +106,15 @@ export function stepWings(s, hold, dt) {
   if (hold) { s.held = (s.held || 0) + dt; s.glow = Math.min(AFTERGLOW, s.held * 0.5); } else { s.held = 0; s.glow = Math.max(0, (s.glow || 0) - dt); }
   if (s.ground) {
     const [cx, sy] = along(s.x);
-    // Schonfrist: Wer am Anstieg etwas zu spät loslässt, wird nicht bestraft. Erst wer länger als GRACE Bilder
-    // bergauf hält, ist wirklich schwer. So verzeiht das Spiel ungenaues Timing, aber nicht dauerndes Halten.
-    s.up = hold && sy < 0 ? (s.up || 0) + dt : 0;
+    // s.up ist, wie weit er den Anstieg haltend schon hinauf ist (0 = Senke, 1 = Kuppe); s.from, wo dieses Halten
+    // den Anstieg betreten hat: begonnen am Anstieg selbst oder dort im Sturzflug gelandet (sonst 0: vom Abhang her).
+    const climbed = sy < 0 ? TERRAIN.climbed(s.x) : 0;
+    if (!hold || sy >= 0) s.from = 0; else if (!s.wasHoldingHere) s.from = climbed;
+    s.wasHoldingHere = hold && sy < 0;
+    s.up = hold ? climbed : 0;
+    const forgiven = s.up <= GRACE || s.from >= EARLY; // spät losgelassen oder kurz vor der Kuppe früh gedrückt
     const pressing = hold || (s.glow > 0 && sy > 0);
-    const heavy = pressing && (sy >= 0 || s.up > GRACE);
+    const heavy = pressing && (sy >= 0 || !forgiven);
     const g = (heavy ? HEAVY : 1) * G;
     // Wer hält, drückt den Pinguin an den Hang: er hebt dann nicht ab, auch nicht in der Schonfrist und auch
     // nicht schnell über eine Kuppe. Sonst höbe er ab, fiele in der Luft schwer sofort zurück und flatterte
@@ -125,20 +142,10 @@ export function stepWings(s, hold, dt) {
       const [cx, sy] = along(s.x);
       const tangent = s.vx * cx + s.vy * sy;
       const speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, tangent + SOFT_LANDING * Math.max(0, Math.hypot(s.vx, s.vy) - Math.max(0, tangent))));
-      Object.assign(s, { ground: true, y: gy, vx: speed * cx, vy: speed * sy });
+      Object.assign(s, { ground: true, y: gy, vx: speed * cx, vy: speed * sy, wasHoldingHere: false });
     }
   }
   return s;
-}
-/**
- * Wo landet der Pinguin, wenn man ab jetzt drückt? Rechnet den Sturzflug von seinem Zustand aus voraus.
- * Das Spiel zeigt die Stelle als Landemarke, damit man den Sturzflug auf einen Abhang zielen kann.
- */
-export function diveLanding(s) {
-  const g = PHYSICS.DIVE * PHYSICS.G;
-  let x = s.x, y = s.y, vy = s.vy;
-  for (let i = 0; i < 300; i++) { vy += g; x += s.vx; y += vy; if (y >= TERRAIN.h(x)) break; }
-  return x;
 }
 export const newWings = () => ({ x: 40, y: TERRAIN.h(40), vx: 2, vy: 0, ground: true });
 
@@ -167,15 +174,14 @@ const W = 420, H = 300, PX = 70, FLOOR = 105; // PX: wo der Pinguin im Bild steh
 
 export default function mount(root, ctx) {
   const target = Math.min(ctx.params.target || Infinity, COURSE.end - 40); // Strecke in Pixeln, höchstens bis zum Ende der Täler
-  const seconds = ctx.params.seconds || 110;
+  const seconds = ctx.params.seconds || 140;
   const canvas = h("canvas", { class: "game-canvas", width: W, height: H,
     style: { aspectRatio: `${W} / ${H}`, width: `min(100%, calc(52vh * ${W} / ${H}))`, maxWidth: "none", cursor: "pointer" } });
   const g = canvas.getContext("2d");
   const status = statusLine();
   let s, hold = false, left, raf = 0, last = 0, alive = true, won = false, over = false, started = false;
-  let now = 0, tilt = 0, zoom = 0.45, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen
+  let now = 0, tilt = 0, zoom = 0.55, pace = 9, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen
   let rec = null; // das Protokoll der laufenden Runde
-  let hinted = false; // der Hinweis auf die Landemarke kommt einmal, beim ersten richtigen Flug
 
   const r1 = (v) => Math.round(v * 10) / 10;
   const clock = () => Math.round(performance.now() - rec.t0);
@@ -183,7 +189,7 @@ export default function mount(root, ctx) {
     const box = canvas.getBoundingClientRect();
     rec = { t0: 0, ended: false, sampled: -1e9, data: {
       when: new Date().toISOString(), ua: navigator.userAgent, screen: [innerWidth, innerHeight, r1(devicePixelRatio || 1)], canvas: [Math.round(box.width), Math.round(box.height)],
-      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height]), physics: { ...PHYSICS },
+      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height, v.down]), physics: { ...PHYSICS },
       inputs: [], samples: [], events: [], frames: { n: 0, sum: 0, max: 0, over34: 0, over50: 0 }, end: null,
     } };
   }
@@ -204,7 +210,7 @@ export default function mount(root, ctx) {
 
   const meters = (px) => Math.round(px / 10);
   const say = () => status.set(`Strecke: ${meters(Math.min(s.x - 40, target))} / ${meters(target)} m · Zeit: ${Math.max(0, Math.ceil(left))} s`);
-  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.45; say(); newRecord(); }
+  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.55; pace = 9; say(); newRecord(); }
   function frame(t) {
     if (!alive) return;
     const raw = last ? t - last : 16.667;
@@ -219,10 +225,9 @@ export default function mount(root, ctx) {
       if (nowIn > valley) { valley = nowIn; ctx.toast?.(`${VALLEYS[valley].name}: die Hügel werden größer!`, 1800); logEvent("tal", valley + 1); }
       // Protokoll: Bildrate, Abheben, Landen, Schonfrist überschritten, und fünfmal pro Sekunde der Zustand.
       const f = rec.data.frames; f.n++; f.sum += raw; f.max = Math.max(f.max, Math.round(raw)); if (raw > 34) f.over34++; if (raw > 50) f.over50++;
-      if (wasGround && !s.ground && !hinted && s.vy < -3) { hinted = true; ctx.toast?.("Im Flug zeigt die Marke, wo er landet, wenn du drückst. Drück, wenn sie grün ist.", 3800); }
       if (wasGround && !s.ground) logEvent("ab", Math.round(s.x), r1(speedBefore), Math.round(TERRAIN.d(s.x) * 100));
       if (!wasGround && s.ground) logEvent("land", Math.round(s.x), r1(speedBefore), r1(Math.hypot(s.vx, s.vy)), Math.round(TERRAIN.d(s.x) * 100), hold ? 1 : 0);
-      if (upBefore <= PHYSICS.GRACE && (s.up || 0) > PHYSICS.GRACE) logEvent("schwer", Math.round(s.x), r1(Math.hypot(s.vx, s.vy)));
+      if (upBefore <= PHYSICS.GRACE && (s.up || 0) > PHYSICS.GRACE && !((s.from || 0) >= PHYSICS.EARLY)) logEvent("schwer", Math.round(s.x), r1(Math.hypot(s.vx, s.vy)));
       if (rec.t0 && clock() - rec.sampled >= 200) { rec.sampled = clock(); rec.data.samples.push([rec.sampled, Math.round(s.x), Math.round(s.y), r1(s.vx), r1(s.vy), s.ground ? 1 : 0, hold ? 1 : 0]); }
       if (s.ground && !wasGround) puff(9, 2.4); // Landung staubt
       else if (s.ground && Math.hypot(s.vx, s.vy) > 5 && Math.random() < 0.5) puff(1, 1.2);
@@ -248,11 +253,14 @@ export default function mount(root, ctx) {
     flapPhase += dt * (rising ? 0.42 : 0.07); // im Steigflug flattert er, sonst wippen die Flügel nur
     const want = s.ground ? Math.atan(TERRAIN.d(s.x)) : Math.atan2(s.vy, s.vx) * 0.85 + (hold ? 0.35 : -0.12);
     tilt += (want - tilt) * Math.min(1, 0.22 * dt);
-    // Am Boden sind immer gut 1,3 Hügel voraus zu sehen, egal wie schnell er ist: so bleiben die Hügel groß im
-    // Bild und man sieht den nächsten Abhang kommen. In der Luft zoomt es etwas weiter heraus, damit der
-    // Landeplatz zu sehen ist, und mit der Flughöhe so weit, dass Pinguin und Boden im Bild bleiben.
-    const ahead = (W - PX) / (1.35 * VALLEYS[valleyAt(s.x)].width);
-    const wantZoom = Math.max(0.18, Math.min(s.ground ? ahead : ahead * 0.82, 0.7, (H - 50) / (FLOOR - s.y + 64)));
+    // Das Bild zoomt mit dem Tempo heraus, aber langsamer, als das Tempo wächst: so zieht die Landschaft bei
+    // höherem Tempo auch im Bild schneller vorbei. Maßgeblich ist das Tempo der letzten Sekunden (pace), nicht
+    // das Auf und Ab innerhalb eines Hügels, sonst pumpte der Zoom. Mindestens zwei Drittel des nächsten Hügels
+    // bleiben voraus zu sehen. In der Luft etwas weiter, und mit der Flughöhe so weit, dass Pinguin und Boden im Bild bleiben.
+    pace += (Math.hypot(s.vx, s.vy) - pace) * Math.min(1, 0.012 * dt);
+    const local = TERRAIN.width(s.x);
+    const ahead = Math.min(0.62 * (10 / Math.max(7, pace)) ** 0.6, (W - PX) / (0.66 * local));
+    const wantZoom = Math.max(0.16, Math.min(s.ground ? ahead : ahead * 0.85, 0.7, (H - 50) / (FLOOR - s.y + 64)));
     zoom += (wantZoom - zoom) * Math.min(1, 0.05 * dt);
     for (const p of snow) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.2 * dt; p.life -= 0.035 * dt; }
     snow = snow.filter((p) => p.life > 0);
@@ -340,13 +348,6 @@ export default function mount(root, ctx) {
       const gy = TERRAIN.h(s.x), high = Math.min(1, (gy - s.y) / 420);
       g.fillStyle = `rgba(90,50,90,${0.22 - 0.14 * high})`; oval(s.x, gy + 1, (13 - 5 * high) * k, 3 * k);
     }
-    if (!s.ground && started && !over && !won) { // Landemarke: hier käme er herunter, wenn man jetzt drückt (oder weiter drückt)
-      const lx = diveLanding(s), ly = TERRAIN.h(lx), good = TERRAIN.d(lx) > 0.08, r = 9 * k;
-      g.strokeStyle = good ? "#3ddc84" : "rgba(255,255,255,0.75)"; g.fillStyle = good ? "rgba(61,220,132,0.3)" : "rgba(255,255,255,0.12)"; g.lineWidth = (good ? 3 : 2) * k;
-      g.beginPath(); g.ellipse(lx, ly, r * 1.5, r * 0.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = good ? "#3ddc84" : "rgba(255,255,255,0.75)"; // Pfeil darüber
-      g.beginPath(); g.moveTo(lx, ly - r * 0.9); g.lineTo(lx - r * 0.8, ly - r * 2.3); g.lineTo(lx + r * 0.8, ly - r * 2.3); g.closePath(); g.fill();
-    }
     penguin();
     g.restore();
     if (!started) {
@@ -405,7 +406,7 @@ export default function mount(root, ctx) {
   prepareLog();
 
   // Für den automatischen Spieltest.
-  root.__wings = { get state() { return s; }, get hold() { return hold; }, get started() { return started; }, get height() { return TERRAIN.h(s.x) - s.y; }, groundAt: (x) => TERRAIN.h(x), get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
+  root.__wings = { get state() { return s; }, get hold() { return hold; }, get started() { return started; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
 
   start();
   root.append(...[h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn), logRow, logRow ? logBox : null].filter(Boolean));

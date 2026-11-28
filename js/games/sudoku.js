@@ -1,4 +1,4 @@
-import { h, statusLine, shuffle } from "../ui.js?v=9a4d9146a6";
+import { h, statusLine, shuffle } from "../ui.js?v=0c46e65f49";
 
 function makePuzzle() {
   // Basislösung, dann Ziffern permutieren und Zeilen/Spalten innerhalb der Bänder tauschen.

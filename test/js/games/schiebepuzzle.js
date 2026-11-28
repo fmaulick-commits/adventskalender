@@ -1,4 +1,4 @@
-import { h, statusLine, DIRS } from "../ui.js?v=fb4a6e4768";
+import { h, statusLine, DIRS } from "../ui.js?v=bd4b9b1012";
 
 export default function mount(root, ctx) {
   const N = 3;

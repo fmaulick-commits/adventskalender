@@ -1,8 +1,8 @@
 // Pinguin-Labor: die Pinguinrutsche (Türchen 22) als eigene Seite zum Spielen, Messen und Verstellen.
 // Nach jeder Runde steht die Auswertung samt Streckenbild da; die Regler ändern Physik und Strecke nur hier.
-import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=fb4a6e4768";
-import { analyse, parseLog } from "./games/wings-log.js?v=fb4a6e4768";
-import { h } from "./ui.js?v=fb4a6e4768";
+import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=bd4b9b1012";
+import { analyse, parseLog } from "./games/wings-log.js?v=bd4b9b1012";
+import { h } from "./ui.js?v=bd4b9b1012";
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
@@ -10,18 +10,21 @@ let toastTimer = 0;
 function toast(text, ms = 2000) { toastEl.textContent = text; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms); }
 
 // ---------- Einstellungen ----------
-const KEY = "adventskalender:pinguin-labor:2"; // die 2: mit der neuen Abstimmung gelten früher gespeicherte Regler nicht mehr
-const BASE = { grace: DEFAULT_PHYSICS.GRACE, glow: DEFAULT_PHYSICS.AFTERGLOW, dive: DEFAULT_PHYSICS.DIVE, heavy: DEFAULT_PHYSICS.HEAVY, drag: DEFAULT_PHYSICS.DRAG * 10000, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 110 };
+const KEY = "adventskalender:pinguin-labor:5"; // die Nummer zählt mit jeder neuen Abstimmung hoch: früher gespeicherte Regler gelten dann nicht mehr
+const BASE = { grace: Math.round(DEFAULT_PHYSICS.GRACE * 100), early: Math.round(DEFAULT_PHYSICS.EARLY * 100), glow: DEFAULT_PHYSICS.AFTERGLOW, dive: DEFAULT_PHYSICS.DIVE, heavy: DEFAULT_PHYSICS.HEAVY, drag: DEFAULT_PHYSICS.DRAG * 10000, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, grow: Math.round(100 * (DEFAULT_VALLEYS.at(-1).width / DEFAULT_VALLEYS[0].width) ** (5 / 4)), down: DEFAULT_VALLEYS[0].down * 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 140 };
 const KNOBS = [
-  ["grace", "Schonfrist am Anstieg", 0, 60, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange darf man bergauf noch halten, ohne schwer zu werden. Mehr verzeiht spätes Loslassen."],
+  ["grace", "Schonstrecke am Anstieg", 0, 100, 5, (v) => `${v} %`, "Über diesen Anteil des Anstiegs darf man noch halten, ohne schwer zu werden. Mehr verzeiht spätes Loslassen; bei 100 % muss man nie loslassen."],
+  ["early", "Frühes Drücken vor der Kuppe", 0, 100, 5, (v) => `ab ${v} % des Anstiegs`, "Wer hier oder weiter oben schon für den nächsten Abhang drückt, wird nicht gebremst. Kleiner verzeiht früheres Drücken."],
   ["glow", "Nachlauf am Abhang", 0, 40, 1, (v) => `${Math.round(v * 16.667)} ms`, "So lange bleibt man nach dem Loslassen am Abhang noch schwer. Mehr verzeiht frühes Loslassen."],
   ["dive", "Sturzflug (Halten in der Luft)", 2, 14, 0.2, (v) => `${v.toFixed(1)}-fach`, "Wie schnell er beim Drücken herunterkommt. Mehr lässt ihn genauer auf einem Abhang landen und bringt mehr Tempo."],
   ["heavy", "Schwer am Boden (Halten am Hang)", 1.5, 8, 0.1, (v) => `${v.toFixed(1)}-fach`, "Mehr gibt bergab mehr Schwung."],
   ["drag", "Reibung", 0, 100, 2, (v) => String(v), "Weniger lässt das Tempo von Hügel zu Hügel wachsen, mehr hält es im Zaum."],
   ["gravity", "Schwerkraft", 0.08, 0.3, 0.01, (v) => v.toFixed(2), "Weniger macht alles langsamer und die Flüge länger."],
-  ["brake", "Bremse nach der Schonfrist", 0, 0.6, 0.02, (v) => v.toFixed(2), "Wie stark es bremst, wenn man bergauf zu lange hält."],
+  ["brake", "Bremse nach der Schonstrecke", 0, 0.6, 0.02, (v) => v.toFixed(2), "Wie stark es bremst, wenn man bergauf zu lange hält."],
   ["soft", "Weiche Landung", 0, 100, 5, (v) => `${v} %`, "So viel vom Schwung quer zum Hang bleibt bei der Landung erhalten."],
-  ["size", "Hügelgröße", 60, 240, 5, (v) => `${v} %`, "Breite und Höhe zusammen: größere Hügel geben mehr Zeit zum Halten und Loslassen."],
+  ["size", "Hügelgröße am Start", 60, 240, 5, (v) => `${v} %`, "Breite und Höhe zusammen: größere Hügel geben mehr Zeit zum Halten und Loslassen."],
+  ["grow", "Wachstum über die Strecke", 100, 400, 10, (v) => `auf das ${(v / 100).toFixed(1)}-Fache`, "Die Hügel wachsen Hügel für Hügel. Mit ihnen wächst der Schwung, den ein Abhang hergibt."],
+  ["down", "Anteil des Abhangs am Hügel", 50, 85, 1, (v) => `${v} %`, "Bei 50 % sind Abhang und Anstieg gleich lang. Mehr macht das Zeitfenster zum Drücken breiter und den Absprung steiler."],
   ["steep", "Steilheit", 60, 140, 5, (v) => `${v} %`, "Nur die Höhe: steilere Hänge geben mehr Schwung, verlangen aber genaueres Timing."],
   ["hills", "Hügel je Tal", 3, 20, 1, (v) => String(v), "Länge der Strecke."],
   ["seconds", "Zeit bis es dunkel wird", 40, 180, 5, (v) => `${v} s`, ""],
@@ -30,8 +33,9 @@ let settings = { ...BASE };
 try { settings = { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* dann eben die Kalender-Werte */ }
 
 function applySettings() {
-  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace, AFTERGLOW: settings.glow, HEAVY: settings.heavy, DIVE: settings.dive, DRAG: settings.drag / 10000, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
-  setValleys(DEFAULT_VALLEYS.map((v) => ({ name: v.name, hills: settings.hills, width: (v.width * settings.size) / 100, height: (v.height * settings.size * settings.steep) / 10000 })));
+  Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace / 100, EARLY: settings.early / 100, AFTERGLOW: settings.glow, HEAVY: settings.heavy, DIVE: settings.dive, DRAG: settings.drag / 10000, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
+  const w0 = (DEFAULT_VALLEYS[0].width * settings.size) / 100, ratio = (DEFAULT_VALLEYS[0].height / DEFAULT_VALLEYS[0].width) * (settings.steep / 100);
+  setValleys(DEFAULT_VALLEYS.map((v, k) => { const width = w0 * (settings.grow / 100) ** (k / 5); return { name: v.name, hills: settings.hills, width, height: width * ratio, down: settings.down / 100 }; }));
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* egal */ }
 }
 function renderKnobs() {
@@ -67,7 +71,7 @@ root.addEventListener("touchstart", (e) => { if (e.target.closest("canvas, .hold
 const hud = $("hud");
 const cell = (label) => { const b = h("b", {}, "–"), box = h("div", {}, b, h("span", {}, label)); hud.append(box); return { b, box }; };
 const hudSpeed = cell("Tempo"), hudHold = cell("Halten"), hudWhere = cell("Lage"), hudFps = cell("Bilder/s");
-const graceBar = h("div", { class: "bar", title: "Schonfrist" }, h("i")); hudHold.box.append(graceBar);
+const graceBar = h("div", { class: "bar", title: "Schonstrecke" }, h("i")); hudHold.box.append(graceBar);
 const speedBar = h("div", { class: "bar" }, h("i")); hudSpeed.box.append(speedBar);
 let frames = 0, fpsAt = performance.now();
 (function tick() {
@@ -96,7 +100,7 @@ function takeaways(f) {
   const late = (ms) => (ms > 60 ? `${Math.round(ms)} ms zu spät` : ms < -60 ? `${Math.round(-ms)} ms zu früh` : "fast genau richtig");
   out.push(`Gedrückt hast du im Mittel ${late(f.pressMedian)} (gemessen an der Kuppe), losgelassen ${late(f.releaseMedian)} (gemessen an der Senke).`);
   if (f.downhillHeld != null) out.push(`Bergab am Boden hast du ${f.downhillHeld} % der Zeit gehalten${f.downhillHeld < 60 ? ": da bleibt viel Schwung liegen" : ""}, bergauf ${f.uphillHeld ?? 0} %${(f.uphillHeld ?? 0) > 35 ? ": das kostet Tempo" : ""}.`);
-  if (f.heavy) out.push(`Die Schonfrist von ${f.graceMs} ms hast du ${f.heavy}× überschritten; ab da bremst der Anstieg.`);
+  if (f.heavy) out.push(`${f.heavy}× hast du am Anstieg zu lange gehalten (über ${f.grace} hinaus); ab da bremst er.`);
   if (f.shortHolds > 3) out.push(`${f.shortHolds}× hast du nur kurz getippt (unter 150 ms). Tippen bringt hier nichts, es zählt das Halten über den ganzen Abhang.`);
   if (f.landings > 3 && f.keptMedian < 65) out.push(`Die Landungen kosten viel: im Mittel bleiben ${Math.round(f.keptMedian)} % des Tempos.`);
   if (f.crawl > 20) out.push(`${f.crawl} % der Zeit ist der Pinguin gekrochen.`);
@@ -115,7 +119,7 @@ function showRun(run, title) {
     h("div", { class: "legend-row" },
       h("span", {}, h("i", { style: { background: "#fbe9f3" } }), "Schnee"), h("span", {}, h("i", { style: { background: "#e9b260" } }), "Abhang"),
       h("span", {}, h("i", { style: { background: "#fff" } }), "Flugbahn"), h("span", {}, h("i", { style: { background: "#5fbf8a" } }), "gehalten über Abhang"),
-      h("span", {}, h("i", { style: { background: "#e06a5a" } }), "gehalten über Anstieg"), h("span", {}, h("i", { style: { background: "#8fd0ff" } }), "Tempo"), h("span", {}, "✕ Schonfrist überschritten · ▼ harte Landung")),
+      h("span", {}, h("i", { style: { background: "#e06a5a" } }), "gehalten über Anstieg"), h("span", {}, h("i", { style: { background: "#8fd0ff" } }), "Tempo"), h("span", {}, "✕ am Anstieg zu lange gehalten · ▼ harte Landung")),
     h("dl", { class: "facts" }, ...lines.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
     changed.length ? h("p", { class: "note" }, `Verstellt gegenüber dem Kalender: ${changed.map((k) => `${k} ${run.physics[k]}`).join(", ")}.`) : null,
   ].filter(Boolean));
@@ -125,7 +129,7 @@ function showRun(run, title) {
 /** Streckenbild einer Runde: Profil, Flugbahn, wo gehalten wurde, Tempo. Ein Bildpixel sind zwölf Streckenpixel. */
 function drawChart(canvas, run) {
   const keep = VALLEYS;
-  setValleys(run.valleys.map(([hills, width, height]) => ({ hills, width, height })));
+  setValleys(run.valleys.map(([hills, width, height, down]) => ({ hills, width, height, down })));
   try {
     const SCALE = 12, W = Math.ceil((COURSE.end + 200) / SCALE), H = 250, dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;

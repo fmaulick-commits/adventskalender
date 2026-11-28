@@ -1,6 +1,6 @@
 // Auswertung eines Protokolls der Pinguinrutsche. Läuft im Browser (Pinguin-Labor) und in Node
 // (tools/pinguin-log.mjs, tools/pinguin-test.mjs) gleich.
-import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=fb4a6e4768";
+import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=bd4b9b1012";
 
 /** Liest den kopierten Text: gepackt („PINGU1:…“) oder reines JSON. Gibt die Liste der Runden zurück. */
 export async function parseLog(text) {
@@ -28,7 +28,7 @@ const msFor = (px, speed) => (px / Math.max(1, speed)) * 16.667;
  */
 export function analyse(run) {
   const keep = VALLEYS;
-  setValleys(run.valleys.map(([hills, width, height]) => ({ hills, width, height })));
+  setValleys(run.valleys.map(([hills, width, height, down]) => ({ hills, width, height, down })));
   try {
     const crests = COURSE.points.filter((_, i) => i % 2 === 0).map((p) => p.x), dips = COURSE.points.filter((_, i) => i % 2 === 1).map((p) => p.x);
     const before = (list, x) => { let r = list[0]; for (const v of list) { if (v <= x) r = v; else break; } return r; };
@@ -53,7 +53,9 @@ export function analyse(run) {
       else releaseErr.push(msFor(slope < 0 ? x - before(dips, x) : x - after(dips, x), speed));
     }
     const share = (list) => ({ early: pct(list.filter((e) => e < -80).length, list.length), fit: pct(list.filter((e) => e >= -80 && e <= 200).length, list.length), late: pct(list.filter((e) => e > 200).length, list.length) });
-    const heavy = run.events.filter((e) => e[1] === "schwer").length, graceMs = Math.round(run.physics.GRACE * 16.667);
+    const heavy = run.events.filter((e) => e[1] === "schwer").length;
+    // Frühere Fassungen maßen die Schonfrist in Bildern (26 = 433 ms), die jetzige als Anteil des Anstiegs.
+    const grace = run.physics.GRACE > 1 ? `${Math.round(run.physics.GRACE * 16.667)} ms` : `${Math.round(run.physics.GRACE * 100)} % des Anstiegs`;
 
     let downAll = 0, downHeld = 0, upAll = 0, upHeld = 0, airAll = 0, airHeld = 0, crawl = 0;
     for (const [, x, , vx, vy, ground, hold] of run.samples) {
@@ -69,7 +71,7 @@ export function analyse(run) {
     const facts = {
       device, fps, slowFrames: pct(f.over34, f.n), result: end?.result ?? null, seconds: end ? end.t / 1000 : null, meters: end ? Math.round((end.x - 40) / 10) : null, courseM,
       valleys, presses: presses.length, cancels, shortHolds: holds.filter((h) => h < 150).length,
-      pressMedian: quant(pressErr, 0.5), releaseMedian: quant(releaseErr, 0.5), press: share(pressErr), release: share(releaseErr), graceMs, heavy,
+      pressMedian: quant(pressErr, 0.5), releaseMedian: quant(releaseErr, 0.5), press: share(pressErr), release: share(releaseErr), grace, heavy,
       downhillHeld: pct(downHeld, downAll), uphillHeld: pct(upHeld, upAll), airHeld: pct(airHeld, airAll), air: pct(airAll, run.samples.length), crawl: pct(crawl, run.samples.length),
       flights: takeoffs.length, flutter, landings: lands.length, landingsUphill: lands.filter((l) => l[5] < -6).length, keptMedian: quant(kept, 0.5),
     };
@@ -83,7 +85,7 @@ export function analyse(run) {
       ["Haltedauer", `${spread(holds)}, davon kürzer als 150 ms: ${facts.shortHolds} | Pause dazwischen: ${spread(pauses)}`],
       ["Drücken gegenüber der Kuppe", `${spread(pressErr)} | zu früh ${show(facts.press.early)}, passend ${show(facts.press.fit)}, später als 200 ms ${show(facts.press.late)}`],
       ["Loslassen gegenüber der Senke", `${spread(releaseErr)} | zu früh ${show(facts.release.early)}, passend ${show(facts.release.fit)}, später als 200 ms ${show(facts.release.late)}`],
-      ["Schonfrist", `${graceMs} ms bergauf halten ohne Strafe: ${heavy}× überschritten`],
+      ["Schonstrecke", `${grace} bergauf halten ohne Strafe: ${heavy}× überschritten`],
       ["Halten nach Lage", `am Boden bergab ${show(facts.downhillHeld)} der Zeit (ideal: fast immer) | bergauf ${show(facts.uphillHeld)} (ideal: kaum) | in der Luft ${show(facts.airHeld)}`],
       ["Luft und Kriechen", `in der Luft ${show(facts.air)} der Zeit | kriecht (Tempo unter 3,2) ${show(facts.crawl)} der Zeit`],
       ["Flüge und Landungen", `${facts.flights} Flüge${flutter ? `, davon ${flutter} nur ein Flattern unter 60 ms` : ""}, Tempo beim Abheben ${spread(takeoffs.map((t) => t[3]), "")} | ${facts.landings} Landungen, davon am Gegenhang ${facts.landingsUphill}, behaltenes Tempo ${spread(kept, "%")}`],
