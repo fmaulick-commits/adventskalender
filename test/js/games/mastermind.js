@@ -1,4 +1,4 @@
-import { h, statusLine, shuffle } from "../ui.js?v=e1fd89d9d7";
+import { h, statusLine, shuffle } from "../ui.js?v=9c6efd5217";
 
 const COLORS = ["#e06aa3", "#7a4fa3", "#e9c38a", "#5bb8c9", "#5fbf8a", "#f28c6a"];
 const NAMES = ["Pink", "Flieder", "Gold", "Blau", "Mint", "Koralle"];

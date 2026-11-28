@@ -1,4 +1,4 @@
-import { h, statusLine, directionPad } from "../ui.js?v=f382eb0d46";
+import { h, statusLine, directionPad } from "../ui.js?v=83ec3c6300";
 
 const N = 4;
 // Im Uhrzeigersinn drehen: die linke Spalte wird zur oberen Zeile.

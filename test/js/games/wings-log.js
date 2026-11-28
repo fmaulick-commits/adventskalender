@@ -1,6 +1,6 @@
 // Auswertung eines Protokolls der Pinguinrutsche. Läuft im Browser (Pinguin-Labor) und in Node
 // (tools/pinguin-log.mjs, tools/pinguin-test.mjs) gleich.
-import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=e1fd89d9d7";
+import { TERRAIN, COURSE, VALLEYS, valleyAt, setValleys } from "./wings.js?v=9c6efd5217";
 
 /** Liest den kopierten Text: gepackt („PINGU1:…“) oder reines JSON. Gibt die Liste der Runden zurück. */
 export async function parseLog(text) {
@@ -28,7 +28,7 @@ const msFor = (px, speed) => (px / Math.max(1, speed)) * 16.667;
  */
 export function analyse(run) {
   const keep = VALLEYS;
-  setValleys(run.valleys.map(([hills, width, height, down]) => ({ hills, width, height, down })));
+  setValleys(run.valleys.map(([hills, width, height, down], k) => ({ hills, width, height, down, pattern: run.patterns?.[k] || null })));
   try {
     const crests = COURSE.points.filter((_, i) => i % 2 === 0).map((p) => p.x), dips = COURSE.points.filter((_, i) => i % 2 === 1).map((p) => p.x);
     const before = (list, x) => { let r = list[0]; for (const v of list) { if (v <= x) r = v; else break; } return r; };

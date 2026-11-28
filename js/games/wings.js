@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=f382eb0d46";
+import { h, statusLine } from "../ui.js?v=83ec3c6300";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -17,12 +17,22 @@ import { h, statusLine } from "../ui.js?v=f382eb0d46";
 // den ein Abhang hergibt: wer das Fenster trifft, wird immer schneller und fliegt immer weiter und höher,
 // und die Flugbahn bleibt dabei im selben Verhältnis zum Hügel, landet also weiter auf dem Abhang.
 // Breite ist der Abstand von Kuppe zu Kuppe, down der Anteil davon, den der Abhang einnimmt.
+//
+// Jedes Tal hat seinen eigenen Charakter, damit die Strecke nicht gleichförmig ist. Das Muster (pattern) sagt je
+// Hügel [Breite, Höhe, Abhang-Anteil, Stufe], Breite und Höhe als Vielfaches der Talgröße, die Stufe (um so viel
+// liegt die Senke tiefer als die davor) als Vielfaches der Talhöhe; es wiederholt sich im Tal.
+// Die Muster sind mit der Testreihe abgestimmt: in jedem Tal bleibt das Zeitfenster breit, das Tempo wächst
+// von Tal zu Tal weiter, und ein kleiner Hügel folgt nie so auf einen großen, dass der Flug im Gegenhang endet.
 export const DEFAULT_VALLEYS = Object.freeze([
-  { name: "Erstes Tal", hills: 14, width: 660, height: 99, down: 0.72 },
-  { name: "Zweites Tal", hills: 14, width: 811, height: 122, down: 0.72 },
-  { name: "Drittes Tal", hills: 14, width: 996, height: 149, down: 0.72 },
-  { name: "Viertes Tal", hills: 14, width: 1224, height: 184, down: 0.72 },
-  { name: "Letztes Tal", hills: 14, width: 1504, height: 226, down: 0.72 },
+  { name: "Sanfte Hügel", hint: "zum Einrutschen", deco: ["🌲"], hills: 14, width: 660, height: 99, down: 0.72 },
+  { name: "Buckelpiste", hint: "kurze Buckel, dazwischen große Schanzen", deco: ["🌲", "⛄"], hills: 14, width: 811, height: 122, down: 0.72,
+    pattern: [[0.85], [0.88], [1.45, 1.35], [0.85], [0.88], [0.9], [1.55, 1.4]] },
+  { name: "Wellental", hint: "groß und klein im Wechsel", deco: ["🌲", "🌲", "🎄"], hills: 14, width: 996, height: 149, down: 0.72,
+    pattern: [[1.25], [0.8], [1.2], [0.82], [1.3], [0.8], [1.15]] },
+  { name: "Die Treppe", hint: "Stufe um Stufe bergab", deco: ["🎄", "🏠"], hills: 14, width: 1224, height: 184, down: 0.76,
+    pattern: [[1, 1, 0.76, 0.3], [1.05, 1, 0.76, 0.3], [0.95, 1, 0.76, 0.3], [1.1, 1.1, 0.76, 0.4]] },
+  { name: "Die großen Schanzen", hint: "jetzt wird es riesig", deco: ["🌲", "⛄", "🎄"], hills: 14, width: 1504, height: 226, down: 0.74,
+    pattern: [[1.2, 1.2, 0.74, 0.1], [1.4, 1.4, 0.74, 0.1], [1.0, 1.0, 0.72, 0.1], [1.5, 1.5, 0.75, 0.1]] },
 ].map((v) => Object.freeze(v)));
 // Im Kalender gilt immer die Strecke oben. Das Pinguin-Labor und die Auswertung fremder Protokolle
 // stellen mit setValleys eine andere ein; wer VALLEYS und COURSE importiert, sieht dann die neue.
@@ -34,18 +44,27 @@ const DIPS = [0, 8, -6, 13, -4, 10, -11, 5, 0]; // wie tief die Senke vor dem H�
 function buildCourse() {
   const points = [{ x: -90, y: -80 }]; // Startkuppe: es geht gleich bergab
   const starts = [];
-  let x = -90, n = 0;
-  const hill = (width, height, down = 0.5) => { // down: Anteil der Breite, den der Abhang einnimmt; der Rest ist der Anstieg
-    points.push({ x: x + width * down, y: DIPS[n % DIPS.length] });
+  let x = -90, n = 0, base = 0; // base: Höhe der Senken; sie wandert, wenn ein Tal Stufen hinab oder hinauf führt
+  // Ein Hügel ist hier: der Abhang von der letzten Kuppe in die Senke, dann der Anstieg zur eigenen Kuppe.
+  // down: Anteil der Breite für den Abhang. drop: um so viel liegt die Senke tiefer (oder, negativ, höher) als die letzte.
+  const hill = (width, height, down = 0.5, drop = 0) => {
+    base += drop;
+    points.push({ x: x + width * down, y: base + DIPS[n % DIPS.length] });
     x += width;
-    points.push({ x, y: -height });
+    points.push({ x, y: base - height });
     n++;
   };
   VALLEYS.forEach((v, k) => {
     starts.push(x);
     // Innerhalb eines Tals wachsen die Hügel gleichmäßig auf die Größe des nächsten zu: kein Sprung an der Talgrenze.
     const next = VALLEYS[k + 1] || { width: v.width * (v.width / (VALLEYS[k - 1]?.width || v.width)), height: v.height * (v.height / (VALLEYS[k - 1]?.height || v.height)) };
-    for (let i = 0; i < v.hills; i++) { const f = SIZES[i % SIZES.length], t = i / v.hills; hill((v.width + (next.width - v.width) * t) * f, (v.height + (next.height - v.height) * t) * f, v.down); }
+    for (let i = 0; i < v.hills; i++) {
+      const t = i / v.hills, width = v.width + (next.width - v.width) * t, height = v.height + (next.height - v.height) * t;
+      // Das Muster des Tals gibt ihm seinen Charakter: je Hügel [Breite, Höhe, Abhang-Anteil, Stufe], Breite und Höhe als
+      // Vielfaches der Talgröße, die Stufe als Vielfaches der Talhöhe. Ohne Muster: fast gleich große Hügel.
+      const [fw, fh = fw, down = v.down, drop = 0] = v.pattern ? v.pattern[i % v.pattern.length] : [SIZES[i % SIZES.length]];
+      hill(width * fw, height * fh, down ?? v.down, height * drop);
+    }
   });
   const end = x - 60; // das Ziel steht kurz vor der letzten Kuppe
   const last = VALLEYS[VALLEYS.length - 1];
@@ -55,7 +74,7 @@ function buildCourse() {
 export let COURSE = buildCourse();
 /** Stellt eine andere Strecke ein: eine Liste von Tälern mit hills, width, height (und optional name). */
 export function setValleys(list) {
-  VALLEYS = list.map((v, i) => ({ name: v.name || `Tal ${i + 1}`, hills: Math.max(1, Math.round(v.hills)), width: Number(v.width), height: Number(v.height), down: Number(v.down) || 0.5 }));
+  VALLEYS = list.map((v, i) => ({ name: v.name || `Tal ${i + 1}`, hint: v.hint || "", deco: v.deco || ["🌲"], hills: Math.max(1, Math.round(v.hills)), width: Number(v.width), height: Number(v.height), down: Number(v.down) || 0.5, pattern: v.pattern || null }));
   COURSE = buildCourse();
 }
 
@@ -72,6 +91,8 @@ export const TERRAIN = {
   h: (x) => { const [a, b] = segment(x); if (a === b) return a.y; return a.y + (b.y - a.y) * (1 - Math.cos((Math.PI * (x - a.x)) / (b.x - a.x))) / 2; },
   /** Wie weit der Anstieg bei x schon geschafft ist: 0 in der Senke, 1 an der Kuppe (auf einem Abhang 0). */
   climbed: (x) => { const [a, b] = segment(x); return a === b || b.y > a.y ? 0 : (x - a.x) / (b.x - a.x); },
+  /** Höhe der Senken um x: die Grundlinie, auf der die Hügel stehen. Zwischen zwei Senken gleitet sie gleichmäßig. */
+  floor: (x) => { const p = COURSE.points; let i = 1; while (i + 2 < p.length && p[i + 2].x <= x) i += 2; const a = p[i], b = p[Math.min(p.length - 2, i + 2)]; if (x <= a.x || a === b) return a.y; return a.y + (b.y - a.y) * Math.min(1, (x - a.x) / (b.x - a.x)); },
   /** Breite des Hügels bei x, von Kuppe zu Kuppe. */
   width: (x) => { const p = COURSE.points; let i = 2; while (i + 2 < p.length && p[i].x <= x) i += 2; return p[i].x - p[i - 2].x; },
   /** Steigung, positiv = bergab. */
@@ -170,7 +191,7 @@ export async function logText(runs) {
   } catch { return json; }
 }
 
-const W = 420, H = 300, PX = 70, FLOOR = 105; // PX: wo der Pinguin im Bild steht; FLOOR: Welthöhe am unteren Bildrand (die Senken liegen um 0)
+const W = 420, H = 300, PX = 70, FLOOR = 105; // PX: wo der Pinguin im Bild steht; FLOOR: so weit unter der Grundlinie der Senken liegt der untere Bildrand
 
 export default function mount(root, ctx) {
   const target = Math.min(ctx.params.target || Infinity, COURSE.end - 40); // Strecke in Pixeln, höchstens bis zum Ende der Täler
@@ -180,7 +201,7 @@ export default function mount(root, ctx) {
   const g = canvas.getContext("2d");
   const status = statusLine();
   let s, hold = false, left, raf = 0, last = 0, alive = true, won = false, over = false, started = false;
-  let now = 0, tilt = 0, zoom = 0.55, pace = 9, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen
+  let now = 0, tilt = 0, zoom = 0.55, pace = 9, ground0 = 0, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen; ground0: Grundlinie, der die Kamera folgt
   let rec = null; // das Protokoll der laufenden Runde
 
   const r1 = (v) => Math.round(v * 10) / 10;
@@ -189,7 +210,7 @@ export default function mount(root, ctx) {
     const box = canvas.getBoundingClientRect();
     rec = { t0: 0, ended: false, sampled: -1e9, data: {
       when: new Date().toISOString(), ua: navigator.userAgent, screen: [innerWidth, innerHeight, r1(devicePixelRatio || 1)], canvas: [Math.round(box.width), Math.round(box.height)],
-      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height, v.down]), physics: { ...PHYSICS },
+      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height, v.down]), patterns: VALLEYS.map((v) => v.pattern), physics: { ...PHYSICS },
       inputs: [], samples: [], events: [], frames: { n: 0, sum: 0, max: 0, over34: 0, over50: 0 }, end: null,
     } };
   }
@@ -210,7 +231,7 @@ export default function mount(root, ctx) {
 
   const meters = (px) => Math.round(px / 10);
   const say = () => status.set(`Strecke: ${meters(Math.min(s.x - 40, target))} / ${meters(target)} m · Zeit: ${Math.max(0, Math.ceil(left))} s`);
-  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.55; pace = 9; say(); newRecord(); }
+  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.55; pace = 9; ground0 = 0; say(); newRecord(); }
   function frame(t) {
     if (!alive) return;
     const raw = last ? t - last : 16.667;
@@ -222,7 +243,7 @@ export default function mount(root, ctx) {
       const wasGround = s.ground, speedBefore = Math.hypot(s.vx, s.vy), upBefore = s.up || 0;
       stepWings(s, hold, ms / 16.667);
       const nowIn = valleyAt(s.x);
-      if (nowIn > valley) { valley = nowIn; ctx.toast?.(`${VALLEYS[valley].name}: die Hügel werden größer!`, 1800); logEvent("tal", valley + 1); }
+      if (nowIn > valley) { valley = nowIn; ctx.toast?.(VALLEYS[valley].hint ? `${VALLEYS[valley].name}: ${VALLEYS[valley].hint}` : VALLEYS[valley].name, 2200); logEvent("tal", valley + 1); }
       // Protokoll: Bildrate, Abheben, Landen, Schonfrist überschritten, und fünfmal pro Sekunde der Zustand.
       const f = rec.data.frames; f.n++; f.sum += raw; f.max = Math.max(f.max, Math.round(raw)); if (raw > 34) f.over34++; if (raw > 50) f.over50++;
       if (wasGround && !s.ground) logEvent("ab", Math.round(s.x), r1(speedBefore), Math.round(TERRAIN.d(s.x) * 100));
@@ -260,7 +281,8 @@ export default function mount(root, ctx) {
     pace += (Math.hypot(s.vx, s.vy) - pace) * Math.min(1, 0.012 * dt);
     const local = TERRAIN.width(s.x);
     const ahead = Math.min(0.62 * (10 / Math.max(7, pace)) ** 0.6, (W - PX) / (0.5 * local));
-    const wantZoom = Math.max(0.16, Math.min(s.ground ? ahead : ahead * 0.85, 0.7, (H - 50) / (FLOOR - s.y + 64)));
+    ground0 += (TERRAIN.floor(s.x) - ground0) * Math.min(1, 0.06 * dt); // die Kamera folgt den Stufen der Strecke weich
+    const wantZoom = Math.max(0.16, Math.min(s.ground ? ahead : ahead * 0.85, 0.7, (H - 50) / (FLOOR + ground0 - s.y + 64)));
     zoom += (wantZoom - zoom) * Math.min(1, 0.05 * dt);
     for (const p of snow) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 0.2 * dt; p.life -= 0.035 * dt; }
     snow = snow.filter((p) => p.life > 0);
@@ -318,28 +340,22 @@ export default function mount(root, ctx) {
     g.lineTo(W, H); g.closePath(); g.fill();
     // Ab hier Weltkoordinaten: der Pinguin steht bei PX, der untere Bildrand liegt auf FLOOR.
     g.save();
-    g.translate(PX, H); g.scale(zoom, zoom); g.translate(-s.x, -FLOOR);
+    const bottom = FLOOR + ground0; // Welthöhe am unteren Bildrand
+    g.translate(PX, H); g.scale(zoom, zoom); g.translate(-s.x, -bottom);
     const from = s.x - PX / zoom - 10, to = s.x + (W - PX) / zoom + 10;
     g.textAlign = "center"; g.textBaseline = "alphabetic";
     g.fillStyle = "#000"; // volle Deckkraft für die Emoji
     g.font = `${Math.round(26 / zoom ** 0.8)}px serif`; // die Tannen schrumpfen beim Herauszoomen weniger stark als die Hügel
-    for (let i = Math.floor((from - 80) / 240); treeAt(i) < to + 60; i++) { const tx = treeAt(i); if (tx > from - 60) g.fillText("🌲", tx, TERRAIN.h(tx) + 6 / zoom); }
+    for (let i = Math.floor((from - 80) / 240); treeAt(i) < to + 60; i++) { const tx = treeAt(i); if (tx > from - 60) { const deco = VALLEYS[valleyAt(tx)].deco; g.fillText(deco[Math.abs(i) % deco.length], tx, TERRAIN.h(tx) + 6 / zoom); } }
     g.fillStyle = "#fbe9f3";
     g.beginPath();
     const stepX = 3 / zoom; // alle drei Bildpixel ein Punkt, egal wie weit herausgezoomt ist
-    g.moveTo(from, FLOOR + 40);
+    const deep = bottom + 80 / zoom; // weit genug unter dem Bildrand, auch wenn die Strecke gerade Stufen hinabführt
+    g.moveTo(from, deep);
     for (let wx = from; wx <= to; wx += stepX) g.lineTo(wx, TERRAIN.h(wx));
-    g.lineTo(to, TERRAIN.h(to)); g.lineTo(to, FLOOR + 40);
+    g.lineTo(to, TERRAIN.h(to)); g.lineTo(to, deep);
     g.closePath();
     g.fill();
-    // Die Abhänge tragen einen goldenen Saum: dort lohnt es sich, den Pinguin schwer zu machen.
-    g.strokeStyle = "rgba(233,178,96,0.95)"; g.lineWidth = 3.5 / zoom; g.lineCap = "round";
-    g.beginPath();
-    let pen = false;
-    for (let wx = from; wx <= to; wx += stepX) {
-      if (TERRAIN.d(wx) > 0.06) { const y = TERRAIN.h(wx) + 1.5 / zoom; if (pen) g.lineTo(wx, y); else g.moveTo(wx, y); pen = true; } else pen = false;
-    }
-    g.stroke();
     const goalX = 40 + target;
     if (goalX > from - 200 && goalX < to + 200) { g.fillStyle = "#000"; g.font = `${Math.round(34 / zoom)}px serif`; g.fillText("🏁", goalX, TERRAIN.h(goalX) + 4); }
     const k = sprite();

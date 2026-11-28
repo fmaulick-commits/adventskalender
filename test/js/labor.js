@@ -1,8 +1,8 @@
 // Pinguin-Labor: die Pinguinrutsche (Türchen 22) als eigene Seite zum Spielen, Messen und Verstellen.
 // Nach jeder Runde steht die Auswertung samt Streckenbild da; die Regler ändern Physik und Strecke nur hier.
-import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=e1fd89d9d7";
-import { analyse, parseLog } from "./games/wings-log.js?v=e1fd89d9d7";
-import { h } from "./ui.js?v=e1fd89d9d7";
+import mount, { PHYSICS, DEFAULT_PHYSICS, DEFAULT_VALLEYS, VALLEYS, COURSE, TERRAIN, setValleys, valleyAt, storedRuns, logText } from "./games/wings.js?v=9c6efd5217";
+import { analyse, parseLog } from "./games/wings-log.js?v=9c6efd5217";
+import { h } from "./ui.js?v=9c6efd5217";
 
 const $ = (id) => document.getElementById(id);
 const toastEl = $("toast");
@@ -10,7 +10,7 @@ let toastTimer = 0;
 function toast(text, ms = 2000) { toastEl.textContent = text; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms); }
 
 // ---------- Einstellungen ----------
-const KEY = "adventskalender:pinguin-labor:5"; // die Nummer zählt mit jeder neuen Abstimmung hoch: früher gespeicherte Regler gelten dann nicht mehr
+const KEY = "adventskalender:pinguin-labor:6"; // die Nummer zählt mit jeder neuen Abstimmung hoch: früher gespeicherte Regler gelten dann nicht mehr
 const BASE = { grace: Math.round(DEFAULT_PHYSICS.GRACE * 100), early: Math.round(DEFAULT_PHYSICS.EARLY * 100), glow: DEFAULT_PHYSICS.AFTERGLOW, dive: DEFAULT_PHYSICS.DIVE, heavy: DEFAULT_PHYSICS.HEAVY, drag: DEFAULT_PHYSICS.DRAG * 10000, gravity: DEFAULT_PHYSICS.G, brake: DEFAULT_PHYSICS.UPHILL_BRAKE, soft: DEFAULT_PHYSICS.SOFT_LANDING * 100, size: 100, grow: Math.round(100 * (DEFAULT_VALLEYS.at(-1).width / DEFAULT_VALLEYS[0].width) ** (5 / 4)), down: DEFAULT_VALLEYS[0].down * 100, steep: 100, hills: DEFAULT_VALLEYS[0].hills, seconds: 140 };
 const KNOBS = [
   ["grace", "Schonstrecke am Anstieg", 0, 100, 5, (v) => `${v} %`, "Über diesen Anteil des Anstiegs darf man noch halten, ohne schwer zu werden. Mehr verzeiht spätes Loslassen; bei 100 % muss man nie loslassen."],
@@ -35,7 +35,8 @@ try { settings = { ...BASE, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; 
 function applySettings() {
   Object.assign(PHYSICS, DEFAULT_PHYSICS, { GRACE: settings.grace / 100, EARLY: settings.early / 100, AFTERGLOW: settings.glow, HEAVY: settings.heavy, DIVE: settings.dive, DRAG: settings.drag / 10000, G: settings.gravity, UPHILL_BRAKE: settings.brake, SOFT_LANDING: settings.soft / 100 });
   const w0 = (DEFAULT_VALLEYS[0].width * settings.size) / 100, ratio = (DEFAULT_VALLEYS[0].height / DEFAULT_VALLEYS[0].width) * (settings.steep / 100);
-  setValleys(DEFAULT_VALLEYS.map((v, k) => { const width = w0 * (settings.grow / 100) ** (k / 5); return { name: v.name, hills: settings.hills, width, height: width * ratio, down: settings.down / 100 }; }));
+  setValleys(DEFAULT_VALLEYS.map((v, k) => { const width = w0 * (settings.grow / 100) ** (k / 5); const shift = settings.down / 100 - DEFAULT_VALLEYS[0].down; // der Regler verschiebt auch die Abhang-Anteile, die ein Muster eigens setzt
+    return { ...v, hills: settings.hills, width, height: width * ratio, down: v.down + shift, pattern: v.pattern && v.pattern.map(([fw, fh, down, drop]) => [fw, fh ?? fw, down == null ? undefined : down + shift, drop]) }; }));
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* egal */ }
 }
 function renderKnobs() {
@@ -129,13 +130,13 @@ function showRun(run, title) {
 /** Streckenbild einer Runde: Profil, Flugbahn, wo gehalten wurde, Tempo. Ein Bildpixel sind zwölf Streckenpixel. */
 function drawChart(canvas, run) {
   const keep = VALLEYS;
-  setValleys(run.valleys.map(([hills, width, height, down]) => ({ hills, width, height, down })));
+  setValleys(run.valleys.map(([hills, width, height, down], k) => ({ hills, width, height, down, pattern: run.patterns?.[k] || null })));
   try {
     const SCALE = 12, W = Math.ceil((COURSE.end + 200) / SCALE), H = 250, dpr = Math.min(2, devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
     const g = canvas.getContext("2d"); g.scale(dpr, dpr);
-    const lowest = Math.min(...COURSE.points.map((p) => p.y)), top = 14, ground = 118, flightTop = Math.min(lowest - 60, ...run.samples.map((s) => s[2]));
-    const X = (x) => x / SCALE, Y = (y) => top + ((ground - top) * (y - flightTop)) / (24 - flightTop); // der höchste Punkt der Runde liegt oben, die tiefste Senke auf der Grundlinie
+    const lowest = Math.min(...COURSE.points.map((p) => p.y)), deepest = Math.max(...COURSE.points.filter((p) => p.x <= COURSE.end + 300).map((p) => p.y)) + 12, top = 14, ground = 118, flightTop = Math.min(lowest - 60, ...run.samples.map((s) => s[2]));
+    const X = (x) => x / SCALE, Y = (y) => top + ((ground - top) * (y - flightTop)) / (deepest - flightTop); // der höchste Punkt der Runde liegt oben, die tiefste Senke auf der Grundlinie
     g.fillStyle = "#2a1232"; g.fillRect(0, 0, W, H);
     COURSE.starts.forEach((x, i) => { g.strokeStyle = "rgba(255,255,255,0.25)"; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); g.setLineDash([]); g.fillStyle = "rgba(255,255,255,0.7)"; g.font = "11px system-ui, sans-serif"; g.fillText(`Tal ${i + 1}`, X(Math.max(0, x)) + 4, 12); });
     g.fillStyle = "#fbe9f3"; g.beginPath(); g.moveTo(0, ground + 8);
