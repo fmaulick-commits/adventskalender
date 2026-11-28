@@ -102,20 +102,29 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.25rem, min(5
 
 /* --- Modal --- */
 .modal {
-  border: 0; padding: 0; width: min(96vw, 680px); max-height: 92vh;
+  border: 0; padding: 0; width: min(96vw, 760px); max-width: none; height: auto; max-height: 96vh;
   border-radius: 18px; background: var(--paper); color: var(--ink);
   box-shadow: 0 30px 80px rgba(0,0,0,0.6); overflow: hidden;
 }
+/* Kopf oben fest, der Inhalt füllt den Rest und scrollt, wenn er nicht passt. */
+.modal[open] { display: flex; flex-direction: column; }
+.modal-head { flex: 0 0 auto; }
 .modal::backdrop { background: rgba(5, 15, 12, 0.75); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 /* Ersatz für Browser ohne <dialog> (Safari vor 15.4) */
 .modal.no-dialog:not([open]) { display: none; }
-.modal.no-dialog[open] { display: block; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 100; box-shadow: 0 0 0 100vmax rgba(5, 15, 12, 0.75), 0 30px 80px rgba(0,0,0,0.6); }
+.modal.no-dialog[open] { display: flex; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 100; box-shadow: 0 0 0 100vmax rgba(5, 15, 12, 0.75), 0 30px 80px rgba(0,0,0,0.6); }
 .modal-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 18px; background: var(--red); color: var(--paper);
 }
 .modal-head h2 { margin: 0; font-family: var(--font); font-size: 1.15rem; font-weight: 600; }
-.modal-body { padding: 18px; overflow: auto; max-height: calc(92vh - 60px); position: relative; }
+.modal-body { padding: 18px; overflow: auto; flex: 1 1 auto; min-height: 0; position: relative; }
+.modal-tools { display: flex; gap: 8px; flex: 0 0 auto; }
+#modalHelp { font-weight: 700; min-width: 34px; animation: help-hint 1.6s ease-in-out 3; }
+#modalHelp[aria-expanded="true"] { background: #fff; color: var(--red); animation: none; }
+@keyframes help-hint { 50% { box-shadow: 0 0 0 5px rgba(255,255,255,0.35); } }
+.help-panel { background: #fff; border-left: 4px solid var(--red-2); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.help-panel .mm-tut { border-left: 0; padding: 0; margin: 10px 0; }
 .intro { margin: 0 0 14px; line-height: 1.45; }
 .error { color: var(--red); }
 
@@ -172,9 +181,20 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.25rem, min(5
   display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px);
   gap: 4px; margin: 0 auto; justify-content: center;
 }
+/* Große Knöpfe für schnelle Spiele: links und rechts außen über die volle Höhe, hoch und runter in der Mitte. */
+.dpad.wide {
+  grid-template-columns: 1fr 1fr 1fr; grid-template-rows: clamp(46px, 8.5vh, 68px) clamp(46px, 8.5vh, 68px);
+  gap: 8px; width: min(100%, 460px); justify-content: stretch;
+}
+.dpad.wide .dpad-btn { font-size: 1.6rem; border-radius: 14px; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
+.dpad.wide .dpad-left { grid-column: 1; grid-row: 1 / span 2; }
+.dpad.wide .dpad-right { grid-column: 3; grid-row: 1 / span 2; }
+.dpad.wide .dpad-up { grid-column: 2; grid-row: 1; }
+.dpad.wide .dpad-down { grid-column: 2; grid-row: 2; }
+.dpad-btn:active { transform: scale(0.96); filter: brightness(0.93); }
 /* Richtungsspiele: Feld so klein halten, dass Feld, Status und Steuerkreuz zusammen auf den Schirm passen. */
 .game[data-game="snake"] canvas.game-canvas,
-.game[data-game="zweitausend"] .board,
+.game[data-game="zweitausend"] .board { max-width: min(100%, 42vh) !important; }
 .game[data-game="huepfer"] .canvas-wrap, .game[data-game="ninja"] .canvas-wrap { display: grid; place-items: center; }
 .hold-row { display: flex; gap: 14px; justify-content: center; }
 .hold-btn.wide { max-width: 320px; font-size: 1.05rem; }
@@ -325,8 +345,7 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
 
 /* Handy: das Fenster nutzt die volle Breite als Bottom-Sheet */
 @media (max-width: 479px) {
-  .modal { width: 100vw; max-width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
-  .modal-body { padding: 14px 10px 20px; max-height: calc(94dvh - 56px); }
+  .modal-body { padding: 14px 10px 20px; }
   .intro { font-size: 0.95rem; margin-bottom: 10px; }
   .board { max-width: 100% !important; }
   .sort-list li { padding: 8px 6px; }
@@ -343,6 +362,11 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
 /* Foto-Ansichten: hochkant am Handy untereinander, sobald Platz ist nebeneinander.
    --photo-max ist die Bildhöhe, bei der Bilder und Knöpfe zusammen ins Fenster passen. */
 .modal.photo-view { width: min(96vw, 1040px); }
+/* Handys, Tablets und flache Fenster: das Türchen nimmt den ganzen Bildschirm ein. */
+@media (max-width: 900px), (max-height: 700px) {
+  .modal, .modal.photo-view { width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+  .modal.no-dialog[open] { left: 0; top: 0; transform: none; }
+}
 .photos { display: grid; gap: 16px; --photo-max: 62vh; }
 .photos .reveal img { max-height: var(--photo-max); }
 /* Hochkant: das Bild lässt Platz für die Einladung zum Spiel, damit der Knopf ohne Scrollen zu sehen ist. */
@@ -355,10 +379,9 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
 }
 /* Handy quer: wenig Höhe, also schmaler Kopf, keine Bildunterschriften, fast volle Höhe fürs Bild. */
 @media (min-width: 520px) and (max-height: 500px) {
-  .modal { max-height: 96vh; }
   .modal-head { padding: 8px 14px; }
   .modal-head h2 { font-size: 1rem; }
-  .modal-body { padding: 12px; max-height: calc(96vh - 46px); }
+  .modal-body { padding: 12px; }
   .photos figcaption { display: none; }
   .photos.two { --photo-max: calc(96vh - 142px); }
   .photos.one.split { --photo-max: calc(96vh - 76px); }
@@ -366,6 +389,20 @@ canvas.game-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border-radi
   .second-teaser { padding: 10px; }
 }
 .door.complete .door-inside::before { content: "★"; position: absolute; left: 6px; top: 3px; font-size: 0.9rem; color: var(--gold-2); text-shadow: 0 1px 3px #000; }
+/* Geöffnet, aber das Spiel ist noch nicht gewonnen: ein Schildchen zeigt, dass hier noch ein Bild wartet. */
+.door.pending .door-inside::before, .legend-pending {
+  content: "🎮 +1"; background: var(--red); color: #fff; font-weight: 700; border-radius: 999px; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.85);
+}
+.door.pending .door-inside::before {
+  position: absolute; left: 4px; top: 4px; padding: 1px 6px; line-height: 1.5;
+  font-size: clamp(0.56rem, calc(var(--door) * 0.13), 0.85rem); animation: pending-pulse 2.2s ease-in-out infinite;
+}
+.door.pending .door-inside { box-shadow: inset 0 0 0 3px var(--red-2); }
+@keyframes pending-pulse { 50% { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .door.pending .door-inside::before, #modalHelp { animation: none; } }
+.legend-pending { display: inline-block; padding: 0 6px; font-size: 0.8em; }
+.legend-star { color: var(--gold-2); }
 
 /* Toast */
 .toast {

@@ -20,12 +20,15 @@
     <section id="calendar" class="calendar" aria-label="24 Türchen"></section>
   </main>
   <footer class="site-foot muted">
-    <p>Jeden Tag ein Bild, das zweite gibt es nach dem Spiel. Was du geöffnet hast, bleibt auf diesem Gerät offen, frühere Tage lassen sich jederzeit nachholen.</p>
+    <p>Jeden Tag ein Bild, das zweite gibt es nach dem Spiel. <span class="legend"><span class="legend-pending">🎮 +1</span> heißt: Hier wartet noch ein Bild, das Spiel ist offen. <span class="legend-star">★</span> heißt: beide Bilder sind da.</span> Was du geöffnet hast, bleibt auf diesem Gerät offen, frühere Tage lassen sich jederzeit nachholen.</p>
   </footer>
   <dialog id="modal" class="modal">
     <div class="modal-head">
       <h2 id="modalTitle"></h2>
-      <button id="modalClose" class="btn btn-icon" type="button" aria-label="Schließen">✕</button>
+      <span class="modal-tools">
+        <button id="modalHelp" class="btn btn-icon" type="button" aria-label="Anleitung" aria-expanded="false" hidden>?</button>
+        <button id="modalClose" class="btn btn-icon" type="button" aria-label="Schließen">✕</button>
+      </span>
     </div>
     <div id="modalBody" class="modal-body"></div>
   </dialog>

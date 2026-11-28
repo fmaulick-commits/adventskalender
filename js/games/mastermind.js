@@ -25,7 +25,7 @@ function feedbackEl({ black, white }) {
 }
 
 /** Aufgedecktes Beispiel, damit klar wird, was die Antwortkugeln bedeuten. */
-function tutorial(onClose) {
+function tutorial() {
   const secret = [0, 1, 2, 3];
   const guess = [0, 2, 4, 1];
   const verdict = guess.map((c, i) => (c === secret[i] ? "black" : secret.includes(c) ? "white" : "none"));
@@ -41,7 +41,6 @@ function tutorial(onClose) {
     ),
     h("div", { class: "mm-tut-row" }, h("span", { class: "mm-tut-label" }, "Antwort"), feedbackEl(feedback(guess, secret))),
     h("p", { class: "hint" }, "Die Antwort sagt nur, wie viele Kugeln stimmen, nicht welche. Das herauszufinden ist das Rätsel."),
-    h("button", { class: "btn", type: "button", onClick: onClose }, "Verstanden, Beispiel ausblenden"),
   );
 }
 
@@ -58,8 +57,8 @@ export default function mount(root, ctx) {
     h("li", {}, "Dann auf einen der vier Plätze tippen."),
     h("li", {}, "Prüfen drücken und die Antwort lesen."),
   );
-  const tut = tutorial(() => { tut.hidden = true; showTut.hidden = false; });
-  const showTut = h("button", { class: "btn", type: "button", hidden: true, onClick: () => { tut.hidden = false; showTut.hidden = true; } }, "Beispiel zeigen");
+  // Bedienung und Beispiel stehen in der Anleitung hinter dem Fragezeichen, damit das Spielfeld Platz hat.
+  if (ctx.help) ctx.help(steps, tutorial()); else root.append(steps, tutorial());
 
   const renderPalette = () => {
     palette.replaceChildren(...COLORS.map((c, i) => {
@@ -97,5 +96,5 @@ export default function mount(root, ctx) {
   };
   renderPalette();
   renderRow();
-  root.append(tut, showTut, steps, palette, row, status, history);
+  root.append(palette, row, status, history);
 }

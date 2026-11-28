@@ -177,7 +177,7 @@ function doorEl(entry) {
   const door = h(
     "button",
     {
-      class: `door${unlocked ? " unlocked" : " locked"}${seen ? " opened" : ""}${complete ? " complete" : ""}`,
+      class: `door${unlocked ? " unlocked" : " locked"}${seen ? " opened" : ""}${complete ? " complete" : ""}${seen && !complete && partOf(entry.day, "b") ? " pending" : ""}`,
       type: "button",
       dataset: { day: entry.day },
       "aria-label": `Türchen ${entry.day}${complete ? ", beide Bilder offen" : seen ? ", erstes Bild offen, Spiel noch offen" : unlocked ? ", bereit" : ", noch geschlossen"}`,
@@ -239,6 +239,8 @@ async function showThumb(day) {
   door.querySelector(".door-inside").style.backgroundImage = `url("${url}")`;
   door.classList.add("opened");
   door.classList.toggle("complete", Boolean(code));
+  // Geöffnet, aber das Spiel noch nicht gewonnen: das Türchen zeigt, dass hier noch ein Bild wartet.
+  door.classList.toggle("pending", !code && Boolean(partOf(day, "b")));
 }
 
 async function onDoorClick(entry, door) {
@@ -284,19 +286,41 @@ function runCleanups() {
 }
 modal.addEventListener("close", () => {
   modal.classList.remove("photo-view");
+  setHelp(null);
   runCleanups();
   modalBody.replaceChildren();
 });
 document.getElementById("modalClose").addEventListener("click", () => modal.close());
+
+// Anleitung hinter dem Fragezeichen im Fensterkopf: Spiele mit langer Erklärung legen sie dort ab.
+const helpBtn = document.getElementById("modalHelp");
+let helpPanel = null;
+function setHelp(panel) {
+  helpPanel = panel;
+  helpBtn.hidden = !panel;
+  helpBtn.setAttribute("aria-expanded", "false");
+}
+function toggleHelp(show = helpPanel?.hidden) {
+  if (!helpPanel) return;
+  helpPanel.hidden = !show;
+  helpBtn.setAttribute("aria-expanded", String(Boolean(show)));
+  if (show) modalBody.scrollTop = 0;
+}
+helpBtn.addEventListener("click", () => toggleHelp());
 modal.addEventListener("click", (e) => {
   if (e.target === modal) modal.close();
 });
 
+let viewToken = 0; // zählt die Ansichten, damit ein doppelt angetippter Spielstart nur ein Spiel startet
 async function gameView(entry, { replay = false } = {}) {
+  const token = ++viewToken;
+  runCleanups(); // ein noch laufendes Spiel samt seiner Tastatur-Lauscher beenden
   modal.classList.remove("photo-view");
+  setHelp(null);
   let mod;
   try {
     mod = await import(`./games/${entry.game}.js`);
+    if (token !== viewToken) return;
   } catch (err) {
     console.error(err);
     modalBody.replaceChildren(h("p", { class: "error" }, `Das Spiel "${entry.game}" konnte nicht geladen werden.`));
@@ -306,8 +330,14 @@ async function gameView(entry, { replay = false } = {}) {
   modalTitle.textContent = `${entry.day}. Dezember · ${entry.title}`;
   // Beim erneuten Spielen führt ein Knopf zurück zu den Bildern, ohne dass man gewinnen muss.
   const back = replay ? h("button", { class: "link-btn", type: "button", id: "backToPhotos", onClick: () => { runCleanups(); renderDoor(entry); } }, "← Zurück zu den Bildern") : null;
-  modalBody.replaceChildren(...[back, h("p", { class: "intro" }, entry.intro), root].filter(Boolean));
+  // Mit `helpIcon` steht im Fenster nur ein kurzer Satz; die ganze Erklärung klappt über das Fragezeichen auf.
+  const panel = entry.helpIcon ? h("div", { class: "help-panel", id: "helpPanel", hidden: true }, h("p", { class: "intro" }, entry.intro)) : null;
+  const closeHelp = h("button", { class: "btn", type: "button", onClick: () => toggleHelp(false) }, "Anleitung schließen");
+  if (panel) panel.append(closeHelp);
+  const intro = panel ? [panel, h("p", { class: "intro" }, entry.short || "Die Anleitung steckt hinter dem Fragezeichen oben.")] : [h("p", { class: "intro" }, entry.intro)];
+  modalBody.replaceChildren(...[back, ...intro, root].filter(Boolean));
   modalBody.scrollTop = 0;
+  if (panel) setHelp(panel);
   let busy = false;
   const ctx = {
     day: entry.day,
@@ -315,6 +345,8 @@ async function gameView(entry, { replay = false } = {}) {
     code: entry.code,
     toast,
     cleanup: (fn) => cleanups.push(fn),
+    /** Legt Erklärungen des Spiels in die Anleitung hinter dem Fragezeichen. Ohne `helpIcon` gibt es sie nicht. */
+    help: panel ? (...nodes) => closeHelp.before(...nodes) : null,
     /** Versucht, mit `code` das zweite Bild zu entschlüsseln. true = geschafft. */
     solve: async (code) => {
       if (busy) return false;
@@ -374,6 +406,8 @@ const picture = (url, alt, caption) => h("figure", { class: "reveal" }, h("img",
 
 /** Das freie Bild des Tages, daneben oder darunter die Einladung zum Spiel um das zweite. */
 function firstView(entry, a) {
+  viewToken++;
+  setHelp(null);
   modalTitle.textContent = `${entry.day}. Dezember`;
   modal.classList.add("photo-view");
   modalBody.replaceChildren(
@@ -393,6 +427,8 @@ function firstView(entry, a) {
 
 /** Beide Bilder. Direkt nach dem Sieg steht das gewonnene Bild vorn. Das Spiel lässt sich jederzeit noch einmal spielen. */
 function revealView(entry, a, b, fresh) {
+  viewToken++;
+  setHelp(null);
   modalTitle.textContent = `${entry.day}. Dezember`;
   modal.classList.add("photo-view");
   const first = a ? picture(a, `Erstes Bild hinter Türchen ${entry.day}`, b ? "Bild 1" : null) : null;

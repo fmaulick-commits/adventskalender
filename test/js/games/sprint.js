@@ -6,7 +6,7 @@ import { h, statusLine, directionPad } from "../ui.js";
 // (Schneemann, Tanne) umläuft man. Drei Herzen; zehn Sterne bringen eins zurück.
 
 const W = 300, H = 420, HORIZON = 118, FEET = 372, DEPTH = 170, LANE = 78, FAR = 1150;
-const UNITS_PER_M = 40, JUMP_FRAMES = 38, JUMP_HEIGHT = 66, SLIDE_FRAMES = 34, LOW_CLEAR = 26, HIT_NEAR = -14, HIT_FAR = 16;
+const UNITS_PER_M = 40, JUMP_FRAMES = 44, JUMP_HEIGHT = 66, SLIDE_FRAMES = 46, LOW_CLEAR = 18, HIT_NEAR = -8, HIT_FAR = 12, LANE_HIT = 0.45;
 
 /** Wie groß etwas in der Tiefe z erscheint: 1 beim Wichtel, kleiner in der Ferne. */
 const scaleAt = (z) => DEPTH / (DEPTH + z);
@@ -14,36 +14,35 @@ const yAt = (z) => HORIZON + (FEET - HORIZON) * scaleAt(z);
 const xAt = (lane, z) => W / 2 + lane * LANE * scaleAt(z);
 
 /**
- * Eine Reihe Hindernisse. Nie drei ganze nebeneinander, damit immer ein Weg bleibt;
- * am Anfang höchstens zwei Hindernisse pro Reihe.
+ * Eine Reihe Hindernisse: eins oder zwei, nie drei. So ist immer mindestens eine Spur ganz frei,
+ * und wer nicht springen oder rutschen mag, kommt allein mit Spurwechseln durch.
+ * Die ersten Reihen haben nur ein Hindernis.
  */
 export function makeRow(progress, rnd = Math.random) {
-  const count = 1 + (rnd() < 0.55 ? 1 : 0) + (progress > 0.3 && rnd() < 0.3 ? 1 : 0);
+  const count = 1 + (progress > 0.12 && rnd() < 0.45 ? 1 : 0);
   const lanes = [-1, 0, 1].sort(() => rnd() - 0.5).slice(0, count);
   const kind = () => { const r = rnd(); return r < 0.4 ? "block" : r < 0.75 ? "low" : "high"; };
-  const row = lanes.map((lane) => ({ lane, type: kind() }));
-  if (row.length === 3 && row.every((o) => o.type === "block")) row[0].type = "low";
-  return row;
+  return lanes.map((lane) => ({ lane, type: kind() }));
 }
 
 export default function mount(root, ctx) {
-  const target = ctx.params.target || 350; // Meter
+  const target = ctx.params.target || 300; // Meter
   const canvas = h("canvas", { class: "game-canvas", width: W, height: H,
-    style: { aspectRatio: `${W} / ${H}`, width: `min(100%, calc(43vh * ${W} / ${H}))`, maxWidth: "none", cursor: "pointer" } });
+    style: { aspectRatio: `${W} / ${H}`, width: `min(100%, calc(48vh * ${W} / ${H}))`, maxWidth: "none", cursor: "pointer" } });
   const g = canvas.getContext("2d");
   const status = statusLine();
-  let lane, laneX, jump, slide, dist, hearts, stars, obstacles, coins, nextRow, safe, flash, running, over, phase;
+  let lane, laneX, jump, slide, dist, hearts, stars, obstacles, coins, nextRow, safe, flash, running, over, phase, jumpQueued;
   let raf = 0, last = 0, alive = true, won = false;
 
   const progress = () => Math.min(1, dist / (target * UNITS_PER_M));
-  const speed = () => 5.2 + 2.2 * progress();
-  const rowGap = () => 440 - 80 * progress();
+  const speed = () => 4.4 + 1.6 * progress(); // gemächlich los, zum Ziel hin etwas flotter
+  const rowGap = () => 520 - 60 * progress(); // zwischen zwei Reihen liegen anfangs zwei Sekunden, am Ende gut eine
   const jumpHeight = () => (jump > 0 ? 4 * JUMP_HEIGHT * (jump / JUMP_FRAMES) * (1 - jump / JUMP_FRAMES) : 0);
   const say = () => status.set(`Strecke: ${Math.min(target, Math.floor(dist / UNITS_PER_M))} / ${target} m · Sterne: ${stars}`);
 
   function start() {
-    lane = 0; laneX = 0; jump = 0; slide = 0; dist = 0; hearts = 3; stars = 0; safe = 0; flash = 0; phase = 0;
-    obstacles = []; coins = []; nextRow = 620; running = false; over = false; last = 0;
+    lane = 0; laneX = 0; jump = 0; slide = 0; dist = 0; hearts = 3; stars = 0; safe = 0; flash = 0; phase = 0; jumpQueued = false;
+    obstacles = []; coins = []; nextRow = 700; running = false; over = false; last = 0;
     while (nextRow < FAR) spawn();
     status.set(`Wische oder tippe einen Pfeil. Ziel: ${target} m.`);
   }
@@ -59,7 +58,7 @@ export default function mount(root, ctx) {
     nextRow += rowGap();
   }
   function hit() {
-    hearts--; safe = 70; flash = 10;
+    hearts--; safe = 95; flash = 10;
     if (hearts > 0) return ctx.toast?.(hearts === 1 ? "Autsch! Noch ein Herz." : `Autsch! Noch ${hearts} Herzen.`);
     over = true;
     status.set(`Angestoßen nach ${Math.floor(dist / UNITS_PER_M)} von ${target} m. Gleich noch einmal.`);
@@ -68,8 +67,8 @@ export default function mount(root, ctx) {
   function step(dt) {
     const v = speed() * dt;
     dist += v; phase += 0.3 * dt;
-    laneX += (lane - laneX) * Math.min(1, 0.3 * dt);
-    if (jump > 0) { jump += dt; if (jump >= JUMP_FRAMES) jump = 0; }
+    laneX += (lane - laneX) * Math.min(1, 0.45 * dt);
+    if (jump > 0) { jump += dt; if (jump >= JUMP_FRAMES) { jump = 0; if (jumpQueued) { jumpQueued = false; jump = 0.001; } } }
     if (slide > 0) slide = Math.max(0, slide - dt);
     if (safe > 0) safe = Math.max(0, safe - dt);
     if (flash > 0) flash = Math.max(0, flash - dt);
@@ -85,7 +84,7 @@ export default function mount(root, ctx) {
     }
     if (safe <= 0) {
       for (const o of obstacles) {
-        if (o.done || o.z > HIT_FAR || o.z < HIT_NEAR || Math.abs(laneX - o.lane) >= 0.55) continue;
+        if (o.done || o.z > HIT_FAR || o.z < HIT_NEAR || Math.abs(laneX - o.lane) >= LANE_HIT) continue;
         const clear = (o.type === "low" && jumpHeight() >= LOW_CLEAR) || (o.type === "high" && slide > 0);
         if (clear) continue;
         o.done = true;
@@ -224,8 +223,10 @@ export default function mount(root, ctx) {
     running = true;
     if (dir === "left") lane = Math.max(-1, lane - 1);
     else if (dir === "right") lane = Math.min(1, lane + 1);
-    else if (dir === "up") { if (jump === 0) { jump = 0.001; slide = 0; } }
-    else if (dir === "down") { jump = 0; slide = SLIDE_FRAMES; } // aus dem Sprung heraus: sofort runter und rutschen
+    else if (dir === "up") {
+      if (jump === 0) { jump = 0.001; slide = 0; }
+      else if (jump > JUMP_FRAMES * 0.6) jumpQueued = true; // kurz vor der Landung gedrückt: gleich wieder springen
+    } else if (dir === "down") { jump = 0; jumpQueued = false; slide = SLIDE_FRAMES; } // aus dem Sprung heraus: sofort runter und rutschen
   }
   canvas.addEventListener("pointerdown", () => { if (!over && !won) running = true; });
   ctx.cleanup(() => { alive = false; cancelAnimationFrame(raf); });
@@ -235,6 +236,6 @@ export default function mount(root, ctx) {
     get sliding() { return slide > 0; }, get over() { return over; }, get hearts() { return hearts; }, dir: onDir };
 
   start();
-  root.append(h("div", { class: "canvas-wrap" }, canvas), status, directionPad(onDir, { ctx, swipeTarget: canvas }));
+  root.append(h("div", { class: "canvas-wrap" }, canvas), status, directionPad(onDir, { ctx, swipeTarget: canvas, wide: true }));
   raf = requestAnimationFrame(frame);
 }

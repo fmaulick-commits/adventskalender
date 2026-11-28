@@ -87,19 +87,33 @@ export function answerForm(onSubmit, { placeholder = "Lösung", button = "Prüfe
   return form;
 }
 
-/** Steuerkreuz für Richtungsspiele: Pfeiltasten, Wischen auf `swipeTarget`, Tasten. */
-export function directionPad(onDir, { ctx, swipeTarget } = {}) {
-  const btn = (dir, label) => h("button", { class: "btn dpad-btn", type: "button", "aria-label": dir, onClick: () => onDir(dir) }, label);
+/**
+ * Steuerkreuz für Richtungsspiele: Pfeiltasten, Wischen auf `swipeTarget`, Knöpfe.
+ * Knöpfe reagieren schon beim Berühren und das Wischen schon während der Bewegung,
+ * nicht erst beim Loslassen: bei schnellen Spielen zählt jede Zehntelsekunde.
+ * `wide` gibt große Knöpfe über die ganze Breite (links und rechts außen, hoch und runter in der Mitte).
+ */
+export function directionPad(onDir, { ctx, swipeTarget, wide = false } = {}) {
+  const btn = (dir, label) => {
+    const b = h("button", { class: `btn dpad-btn dpad-${dir}`, type: "button", "aria-label": dir }, label);
+    let byPointer = false;
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); byPointer = true; setTimeout(() => { byPointer = false; }, 700); onDir(dir); });
+    b.addEventListener("click", () => { if (byPointer) { byPointer = false; return; } onDir(dir); }); // Tastatur und Hilfstechnik
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    return b;
+  };
   const pad = h(
     "div",
     { class: "dpad-wrap" },
-    h(
-      "div",
-      { class: "dpad" },
-      h("span"), btn("up", "▲"), h("span"),
-      btn("left", "◀"), h("span", { class: "dpad-center" }), btn("right", "▶"),
-      h("span"), btn("down", "▼"), h("span"),
-    ),
+    wide
+      ? h("div", { class: "dpad wide" }, btn("left", "◀"), btn("up", "▲"), btn("down", "▼"), btn("right", "▶"))
+      : h(
+        "div",
+        { class: "dpad" },
+        h("span"), btn("up", "▲"), h("span"),
+        btn("left", "◀"), h("span", { class: "dpad-center" }), btn("right", "▶"),
+        h("span"), btn("down", "▼"), h("span"),
+      ),
   );
   const keys = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
   const onKey = (e) => {
@@ -112,16 +126,16 @@ export function directionPad(onDir, { ctx, swipeTarget } = {}) {
   ctx?.cleanup(() => document.removeEventListener("keydown", onKey));
   if (swipeTarget) {
     let start = null;
-    swipeTarget.addEventListener("touchstart", (e) => { start = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
-    swipeTarget.addEventListener("touchend", (e) => {
+    const check = (touch) => {
       if (!start) return;
-      const dx = e.changedTouches[0].clientX - start[0];
-      const dy = e.changedTouches[0].clientY - start[1];
-      start = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      const dx = touch.clientX - start[0], dy = touch.clientY - start[1];
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+      start = null; // ein Wisch zählt einmal
       onDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
-    }, { passive: true });
-    swipeTarget.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+    };
+    swipeTarget.addEventListener("touchstart", (e) => { start = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
+    swipeTarget.addEventListener("touchmove", (e) => { e.preventDefault(); check(e.touches[0]); }, { passive: false });
+    swipeTarget.addEventListener("touchend", (e) => { check(e.changedTouches[0]); start = null; }, { passive: true });
   }
   return pad;
 }
