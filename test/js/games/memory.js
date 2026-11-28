@@ -1,4 +1,4 @@
-import { h, shuffle, statusLine } from "../ui.js";
+import { h, shuffle, statusLine } from "../ui.js?v=5f422d15b8";
 
 const SYMBOLS = ["🎄", "⭐", "🎁", "🕯️", "⛄", "🔔", "🦌", "🍪"];
 

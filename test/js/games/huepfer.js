@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js";
+import { h, statusLine } from "../ui.js?v=5f422d15b8";
 
 // Wichtelsprung: Der Wichtel hüpft von selbst, gesteuert wird nur links und rechts.
 // Ziel ist der Stern in der Höhe. Wer unten aus dem Bild fällt, fängt von vorn an.
@@ -84,6 +84,7 @@ export default function mount(root, ctx) {
       const y = p.y - cam;
       if (typeof g.roundRect === "function") { g.beginPath(); g.roundRect(p.x, y, p.w, 10, 5); g.fill(); } else g.fillRect(p.x, y, p.w, 10);
     }
+    g.fillStyle = "#000"; // Emoji immer mit einfarbiger Füllung malen (iPhone)
     g.font = "26px serif"; g.textAlign = "center"; g.textBaseline = "middle";
     for (const dx of [0, -W, W]) g.fillText("🧝", player.x + dx, player.y - cam);
   }

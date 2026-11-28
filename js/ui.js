@@ -140,4 +140,30 @@ export function directionPad(onDir, { ctx, swipeTarget, wide = false } = {}) {
   return pad;
 }
 
+/**
+ * Malt ein Emoji auf eine Spiel-Leinwand, mittig um (x, y). Das Emoji wird einmal ohne Drehung und mit
+ * einfarbiger Füllung auf ein eigenes kleines Bild gezeichnet und danach nur noch als Bild verwendet.
+ * Safari auf dem iPhone malt Emoji sonst als einfarbige Schatten, sobald beim Zeichnen ein Farbverlauf
+ * als Füllung eingestellt ist; gedreht oder halb durchsichtig werden sie so überall gleich.
+ */
+const sprites = new Map();
+export function drawEmoji(g, ch, x, y, size) {
+  const key = `${ch}|${size}`;
+  let sprite = sprites.get(key);
+  if (!sprite) {
+    const sharp = 3, box = Math.ceil(size * 1.5);
+    sprite = document.createElement("canvas");
+    sprite.width = sprite.height = box * sharp;
+    const c = sprite.getContext("2d");
+    c.fillStyle = "#000";
+    c.font = `${size * sharp}px serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(ch, (box * sharp) / 2, (box * sharp) / 2 + size * sharp * 0.05);
+    sprite.box = box;
+    sprites.set(key, sprite);
+  }
+  g.drawImage(sprite, x - sprite.box / 2, y - sprite.box / 2, sprite.box, sprite.box);
+}
+
 export const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };

@@ -119,6 +119,9 @@ h1 { font-family: var(--font); font-weight: 600; font-size: clamp(1.25rem, min(5
 }
 .modal-head h2 { margin: 0; font-family: var(--font); font-size: 1.15rem; font-weight: 600; }
 .modal-body { padding: 18px; overflow: auto; flex: 1 1 auto; min-height: 0; position: relative; }
+/* Im Türchen wird gespielt, nicht markiert: langes Halten soll auf dem iPhone weder Text auswählen noch das Kopieren-Menü öffnen. */
+.modal { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.modal input, .modal textarea { -webkit-user-select: text; user-select: text; }
 .modal-tools { display: flex; gap: 8px; flex: 0 0 auto; }
 #modalHelp { font-weight: 700; min-width: 34px; animation: help-hint 1.6s ease-in-out 3; }
 #modalHelp[aria-expanded="true"] { background: #fff; color: var(--red); animation: none; }

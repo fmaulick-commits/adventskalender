@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js";
-import { DAYS } from "./days.js";
-import { decryptBytes, freeCode } from "./crypto.js";
-import { h, mulberry32, shuffle, sleep } from "./ui.js";
+import { CONFIG } from "./config.js?v=e724301862";
+import { DAYS } from "./days.js?v=e724301862";
+import { decryptBytes, freeCode } from "./crypto.js?v=e724301862";
+import { h, mulberry32, shuffle, sleep } from "./ui.js?v=e724301862";
 
 // Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
 // darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
@@ -319,7 +319,7 @@ async function gameView(entry, { replay = false } = {}) {
   setHelp(null);
   let mod;
   try {
-    mod = await import(`./games/${entry.game}.js`);
+    mod = await import(`./games/${entry.game}.js?v=e724301862`);
     if (token !== viewToken) return;
   } catch (err) {
     console.error(err);
@@ -381,6 +381,8 @@ async function gameView(entry, { replay = false } = {}) {
       return ctx.solve(entry.code);
     },
   };
+  // Auf dem iPhone startet langes Halten sonst die Textauswahl. Die Spiele hören auf Zeiger-Ereignisse, die davon unberührt bleiben.
+  root.addEventListener("touchstart", (e) => { if (e.target.closest("canvas, .hold-btn") && e.cancelable) e.preventDefault(); }, { passive: false });
   try {
     mod.default(root, ctx);
     keepBoardAbovePad(root);

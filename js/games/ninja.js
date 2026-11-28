@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js";
+import { h, statusLine, drawEmoji } from "../ui.js?v=e724301862";
 
 // Plätzchen-Ninja (nach Art von Fruit Ninja): Naschereien fliegen hoch, ein Wisch
 // (oder Tipp) zerteilt sie. Die Bombe lässt man besser in Ruhe: Wer sie trifft,
@@ -66,11 +66,9 @@ export default function mount(root, ctx) {
     bg.addColorStop(1, "#5a3570");
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    for (const b of bits) { g.globalAlpha = Math.max(0, b.life); g.font = "14px serif"; g.fillText(b.emoji, b.x, b.y); }
+    for (const b of bits) { g.globalAlpha = Math.max(0, b.life); drawEmoji(g, b.emoji, b.x, b.y, 14); }
     g.globalAlpha = 1;
-    g.font = "44px serif";
-    for (const it of items) { g.save(); g.translate(it.x, it.y); g.rotate(it.rot); g.fillText(it.emoji, 0, 2); g.restore(); }
+    for (const it of items) { g.save(); g.translate(it.x, it.y); g.rotate(it.rot); drawEmoji(g, it.emoji, 0, 0, 44); g.restore(); }
     if (trail.length > 1) {
       g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round";
       g.beginPath(); g.moveTo(trail[0].x, trail[0].y);
