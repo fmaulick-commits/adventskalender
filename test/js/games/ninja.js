@@ -1,4 +1,4 @@
-import { h, statusLine, drawEmoji } from "../ui.js?v=8c961d1bf4";
+import { h, statusLine, drawEmoji } from "../ui.js?v=1bc81a6963";
 
 // Plätzchen-Ninja (nach Art von Fruit Ninja): Naschereien fliegen hoch, ein Wisch
 // (oder Tipp) zerteilt sie. Die Bombe lässt man besser in Ruhe: Wer sie trifft,

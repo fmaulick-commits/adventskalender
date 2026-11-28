@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=8c961d1bf4";
+import { h, statusLine } from "../ui.js?v=1bc81a6963";
 
 // Pinguinrutsche (nach Art von Tiny Wings): Der Pinguin rutscht über verschneite
 // Hügel. Halten macht ihn schwer: bergab gibt das Schwung, bergauf bremst es.
@@ -103,6 +103,28 @@ export function stepWings(s, hold, dt) {
 }
 export const newWings = () => ({ x: 40, y: TERRAIN.h(40), vx: 2, vy: 0, ground: true });
 
+// ---------- Protokoll ----------
+// Zeichnet eine Runde auf, damit sich nachvollziehen lässt, was beim Spielen von Hand passiert: jede Eingabe
+// mit Zeitpunkt und Lage auf der Strecke, fünfmal pro Sekunde den Zustand, dazu Abheben, Landungen und die
+// Bildrate des Geräts. Es enthält nur Spieldaten und die Angaben zum Browser, nichts Persönliches.
+// Die letzten Runden liegen im Speicher dieses Geräts; verschickt wird nichts, man kopiert oder teilt sie selbst.
+// Auswerten: node tools/pinguin-log.mjs <Datei>
+const LOG_KEY = "adventskalender:pinguin-protokoll", LOG_RUNS = 3;
+export const PHYSICS = { G, HEAVY, DRAG, MIN_SPEED, MAX_SPEED, SOFT_LANDING, UPHILL_BRAKE, GRACE };
+function storedRuns() { try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch { return []; } }
+function storeRun(run) { try { localStorage.setItem(LOG_KEY, JSON.stringify([...storedRuns(), run].slice(-LOG_RUNS))); } catch { /* voller oder gesperrter Speicher: dann eben ohne */ } }
+/** Das Protokoll als Text zum Kopieren: gepackt, wenn der Browser das kann, sonst als JSON. */
+async function logText(runs) {
+  const json = JSON.stringify({ format: "pinguin-protokoll", v: 1, runs });
+  if (typeof CompressionStream !== "function") return json;
+  try {
+    const packed = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < packed.length; i += 8192) bin += String.fromCharCode(...packed.subarray(i, i + 8192));
+    return `PINGU1:${btoa(bin)}`;
+  } catch { return json; }
+}
+
 const W = 340, H = 400, PX = 80, FLOOR = 105; // PX: wo der Pinguin im Bild steht; FLOOR: Welthöhe am unteren Bildrand (die Senken liegen um 0)
 
 export default function mount(root, ctx) {
@@ -114,27 +136,60 @@ export default function mount(root, ctx) {
   const status = statusLine();
   let s, hold = false, left, raf = 0, last = 0, alive = true, won = false, over = false, started = false;
   let now = 0, tilt = 0, zoom = 0.55, flapPhase = 0, snow = [], valley = 0; // nur fürs Zeichnen
+  let rec = null; // das Protokoll der laufenden Runde
+
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const clock = () => Math.round(performance.now() - rec.t0);
+  function newRecord() {
+    const box = canvas.getBoundingClientRect();
+    rec = { t0: 0, ended: false, sampled: -1e9, data: {
+      when: new Date().toISOString(), ua: navigator.userAgent, screen: [innerWidth, innerHeight, r1(devicePixelRatio || 1)], canvas: [Math.round(box.width), Math.round(box.height)],
+      seconds, course: Math.round(COURSE.end), valleys: VALLEYS.map((v) => [v.hills, v.width, v.height]), physics: PHYSICS,
+      inputs: [], samples: [], events: [], frames: { n: 0, sum: 0, max: 0, over34: 0, over50: 0 }, end: null,
+    } };
+  }
+  /** Eingabe festhalten: Zeit, 1 = gedrückt / 0 = losgelassen, Quelle, x, am Boden?, Steigung in Prozent, Tempo. */
+  function logInput(down, source) {
+    if (!rec || rec.ended) return;
+    if (!rec.t0) { rec.t0 = performance.now(); const box = canvas.getBoundingClientRect(); rec.data.canvas = [Math.round(box.width), Math.round(box.height)]; } // erst jetzt steht das Spielfeld sicher im Fenster
+    rec.data.inputs.push([clock(), down ? 1 : 0, source, Math.round(s.x), s.ground ? 1 : 0, Math.round(TERRAIN.d(s.x) * 100), r1(Math.hypot(s.vx, s.vy))]);
+  }
+  function logEvent(kind, ...values) { if (rec && rec.t0 && !rec.ended) rec.data.events.push([clock(), kind, ...values]); }
+  let endRecord = function (result) {
+    if (!rec || !rec.t0 || rec.ended) return;
+    rec.ended = true;
+    rec.data.end = { result, t: clock(), x: Math.round(s.x), left: r1(left) };
+    storeRun(rec.data);
+  };
 
   const meters = (px) => Math.round(px / 10);
   const say = () => status.set(`Strecke: ${meters(Math.min(s.x - 40, target))} / ${meters(target)} m · Zeit: ${Math.max(0, Math.ceil(left))} s`);
-  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.55; say(); }
+  function start() { s = newWings(); left = seconds; over = false; started = false; last = 0; snow = []; valley = 0; zoom = 0.55; say(); newRecord(); }
   function frame(t) {
     if (!alive) return;
-    const ms = last ? Math.min(40, t - last) : 16.667;
+    const raw = last ? t - last : 16.667;
+    const ms = Math.min(40, raw);
     last = t;
     now = t;
     animate(ms / 16.667);
     if (!won && !over && started) {
-      const wasGround = s.ground;
+      const wasGround = s.ground, speedBefore = Math.hypot(s.vx, s.vy), upBefore = s.up || 0;
       stepWings(s, hold, ms / 16.667);
       const nowIn = valleyAt(s.x);
-      if (nowIn > valley) { valley = nowIn; ctx.toast?.(`${VALLEYS[valley].name}: die Hügel werden größer!`, 1800); }
+      if (nowIn > valley) { valley = nowIn; ctx.toast?.(`${VALLEYS[valley].name}: die Hügel werden größer!`, 1800); logEvent("tal", valley + 1); }
+      // Protokoll: Bildrate, Abheben, Landen, Schonfrist überschritten, und fünfmal pro Sekunde der Zustand.
+      const f = rec.data.frames; f.n++; f.sum += raw; f.max = Math.max(f.max, Math.round(raw)); if (raw > 34) f.over34++; if (raw > 50) f.over50++;
+      if (wasGround && !s.ground) logEvent("ab", Math.round(s.x), r1(speedBefore), Math.round(TERRAIN.d(s.x) * 100));
+      if (!wasGround && s.ground) logEvent("land", Math.round(s.x), r1(speedBefore), r1(Math.hypot(s.vx, s.vy)), Math.round(TERRAIN.d(s.x) * 100), hold ? 1 : 0);
+      if (upBefore <= GRACE && (s.up || 0) > GRACE) logEvent("schwer", Math.round(s.x), r1(Math.hypot(s.vx, s.vy)));
+      if (rec.t0 && clock() - rec.sampled >= 200) { rec.sampled = clock(); rec.data.samples.push([rec.sampled, Math.round(s.x), Math.round(s.y), r1(s.vx), r1(s.vy), s.ground ? 1 : 0, hold ? 1 : 0]); }
       if (s.ground && !wasGround) puff(9, 2.4); // Landung staubt
       else if (s.ground && Math.hypot(s.vx, s.vy) > 5 && Math.random() < 0.5) puff(1, 1.2);
       left -= ms / 1000;
-      if (s.x - 40 >= target) { won = true; say(); ctx.win("Im Ziel, bevor es dunkel wird!"); }
+      if (s.x - 40 >= target) { won = true; say(); endRecord("ziel"); ctx.win("Im Ziel, bevor es dunkel wird!"); }
       else if (left <= 0) {
         over = true;
+        endRecord("dunkel");
         status.set(`Es ist dunkel geworden: ${meters(s.x - 40)} von ${meters(target)} m. Gleich noch einmal.`);
         setTimeout(() => { if (alive && !won) start(); }, 1600);
       } else say();
@@ -254,24 +309,56 @@ export default function mount(root, ctx) {
     }
   }
 
-  const press = (e) => { e?.preventDefault?.(); hold = true; started = true; };
-  const release = () => { hold = false; };
-  canvas.addEventListener("pointerdown", press);
+  // Die Quelle der Eingabe steht im Protokoll: c = Spielfeld, b = Knopf, k = Taste; u = losgelassen, x = vom Browser abgebrochen.
+  const press = (e, source = "c") => { e?.preventDefault?.(); if (over || won) return; if (!hold) logInput(true, source); hold = true; started = true; };
+  const release = (e, source = "u") => { if (hold) logInput(false, source); hold = false; };
+  canvas.addEventListener("pointerdown", (e) => press(e, "c"));
   const btn = h("button", { class: "btn hold-btn wide", type: "button" }, "Halten = schwer machen");
-  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerdown", (e) => press(e, "b"));
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
-  addEventListener("pointerup", release);
-  addEventListener("pointercancel", release);
-  const down = (e) => { if (e.key === " " || e.key === "ArrowDown") { e.preventDefault(); press(); } };
-  const up = (e) => { if (e.key === " " || e.key === "ArrowDown") release(); };
+  const lifted = (e) => release(e, "u"), cancelled = (e) => release(e, "x");
+  addEventListener("pointerup", lifted);
+  addEventListener("pointercancel", cancelled);
+  const down = (e) => { if (e.key === " " || e.key === "ArrowDown") { e.preventDefault(); if (!e.repeat) press(null, "k"); } };
+  const up = (e) => { if (e.key === " " || e.key === "ArrowDown") release(e, "k"); };
   document.addEventListener("keydown", down);
   document.addEventListener("keyup", up);
-  ctx.cleanup(() => { alive = false; cancelAnimationFrame(raf); removeEventListener("pointerup", release); removeEventListener("pointercancel", release); document.removeEventListener("keydown", down); document.removeEventListener("keyup", up); });
+  const hidden = () => { if (document.hidden) logEvent("weg"); };
+  document.addEventListener("visibilitychange", hidden);
+  ctx.cleanup(() => { endRecord("abgebrochen"); alive = false; cancelAnimationFrame(raf); removeEventListener("pointerup", lifted); removeEventListener("pointercancel", cancelled); document.removeEventListener("keydown", down); document.removeEventListener("keyup", up); document.removeEventListener("visibilitychange", hidden); });
+
+  // Protokoll-Knöpfe, nur auf der Testseite: die letzten Runden kopieren oder als Datei teilen.
+  // Der Text wird vorab gepackt, damit Kopieren und Teilen direkt im Tipp passieren (Safari verlangt das).
+  let logReady = "", logCount = 0;
+  const logBox = h("textarea", { class: "log-box", readOnly: true, hidden: true, rows: 4, "aria-label": "Protokoll" });
+  async function prepareLog() { const runs = storedRuns(); logCount = runs.length; logReady = runs.length ? await logText(runs) : ""; }
+  const noLog = () => ctx.toast?.("Noch keine Runde aufgezeichnet. Spiel erst eine Runde bis zum Ende.", 2600);
+  async function copyLog() {
+    if (!logReady) return noLog();
+    try { await navigator.clipboard.writeText(logReady); ctx.toast?.(`Protokoll kopiert (${logCount} ${logCount === 1 ? "Runde" : "Runden"}). Jetzt im Chat einfügen.`, 2600); }
+    catch { logBox.value = logReady; logBox.hidden = false; logBox.focus(); logBox.select(); ctx.toast?.("Kopieren ging nicht automatisch: Text im Feld markieren und kopieren.", 3200); }
+  }
+  async function shareLog() {
+    if (!logReady) return noLog();
+    const file = new File([logReady], "pinguin-protokoll.txt", { type: "text/plain" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "Pinguin-Protokoll" });
+    } catch (err) { if (err?.name === "AbortError") return; }
+    const link = h("a", { href: URL.createObjectURL(file), download: file.name });
+    document.body.append(link); link.click(); link.remove();
+  }
+  const logRow = ctx.debug ? h("div", { class: "log-row" },
+    h("button", { class: "btn", type: "button", id: "logCopy", onClick: copyLog }, "Protokoll kopieren"),
+    h("button", { class: "btn", type: "button", id: "logShare", onClick: shareLog }, "Als Datei teilen"),
+  ) : null;
+  const endAndPrepare = endRecord;
+  endRecord = (result) => { endAndPrepare(result); prepareLog(); };
+  prepareLog();
 
   // Für den automatischen Spieltest.
-  root.__wings = { get state() { return s; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { hold = Boolean(v); started = true; } };
+  root.__wings = { get state() { return s; }, get height() { return TERRAIN.h(s.x) - s.y; }, get valley() { return valleyAt(s.x); }, get left() { return left; }, get over() { return over; }, get view() { return { zoom, flapPhase, tilt }; }, slope: TERRAIN.d, setHold(v) { if (Boolean(v) !== hold) logInput(Boolean(v), "a"); hold = Boolean(v); started = true; }, get log() { return rec?.data; }, get logReady() { return logReady; } };
 
   start();
-  root.append(h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn));
+  root.append(...[h("div", { class: "canvas-wrap" }, canvas), status, h("div", { class: "dpad-wrap hold-row" }, btn), logRow, logRow ? logBox : null].filter(Boolean));
   raf = requestAnimationFrame(frame);
 }

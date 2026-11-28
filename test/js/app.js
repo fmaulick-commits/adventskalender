@@ -1,7 +1,7 @@
-import { CONFIG } from "./config.js?v=8c961d1bf4";
-import { DAYS } from "./days.js?v=8c961d1bf4";
-import { decryptBytes, freeCode } from "./crypto.js?v=8c961d1bf4";
-import { h, mulberry32, shuffle, sleep } from "./ui.js?v=8c961d1bf4";
+import { CONFIG } from "./config.js?v=1bc81a6963";
+import { DAYS } from "./days.js?v=1bc81a6963";
+import { decryptBytes, freeCode } from "./crypto.js?v=1bc81a6963";
+import { h, mulberry32, shuffle, sleep } from "./ui.js?v=1bc81a6963";
 
 // Die Testseite liegt auf derselben Adresse wie der echte Kalender und teilt sich
 // darum dessen Browser-Speicher: eigener Schlüssel, sonst wären nach einem Test
@@ -319,7 +319,7 @@ async function gameView(entry, { replay = false } = {}) {
   setHelp(null);
   let mod;
   try {
-    mod = await import(`./games/${entry.game}.js?v=8c961d1bf4`);
+    mod = await import(`./games/${entry.game}.js?v=1bc81a6963`);
     if (token !== viewToken) return;
   } catch (err) {
     console.error(err);
@@ -345,6 +345,8 @@ async function gameView(entry, { replay = false } = {}) {
     code: entry.code,
     toast,
     cleanup: (fn) => cleanups.push(fn),
+    /** Testseite oder Vorschau: Spiele dürfen Hilfen zur Fehlersuche zeigen, etwa ein Protokoll. */
+    debug: preview || new URLSearchParams(location.search).has("protokoll"),
     /** Legt Erklärungen des Spiels in die Anleitung hinter dem Fragezeichen. Ohne `helpIcon` gibt es sie nicht. */
     help: panel ? (...nodes) => closeHelp.before(...nodes) : null,
     /** Versucht, mit `code` das zweite Bild zu entschlüsseln. true = geschafft. */
