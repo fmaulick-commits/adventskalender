@@ -1,4 +1,4 @@
-import { h, statusLine, shuffle } from "../ui.js?v=e724301862";
+import { h, statusLine, shuffle } from "../ui.js?v=e20e5ecf6c";
 
 // Ein kleines Weihnachtsbild als SVG, damit kein Bild geladen werden muss.
 const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">

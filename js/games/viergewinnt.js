@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=e724301862";
+import { h, statusLine } from "../ui.js?v=e20e5ecf6c";
 
 // Vier gewinnt gegen den Computer. Du bist Gold und fängst an.
 const COLS = 7, ROWS = 6, ME = 1, CPU = 2;

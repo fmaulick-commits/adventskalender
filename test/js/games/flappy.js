@@ -1,4 +1,4 @@
-import { h, statusLine, drawEmoji } from "../ui.js?v=5f422d15b8";
+import { h, statusLine, drawEmoji } from "../ui.js?v=86927eba01";
 
 // Schornsteinflug (nach Art von Flappy Bird): Tippen lässt den Weihnachtsmann
 // flattern, dazwischen sinkt er. Ziel ist, durch die Lücken zwischen den

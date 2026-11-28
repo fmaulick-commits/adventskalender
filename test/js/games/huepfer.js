@@ -1,4 +1,4 @@
-import { h, statusLine } from "../ui.js?v=5f422d15b8";
+import { h, statusLine } from "../ui.js?v=86927eba01";
 
 // Wichtelsprung: Der Wichtel hüpft von selbst, gesteuert wird nur links und rechts.
 // Ziel ist der Stern in der Höhe. Wer unten aus dem Bild fällt, fängt von vorn an.
